@@ -65,8 +65,11 @@ button{cursor:pointer;touch-action:manipulation}
 .b{min-height:52px;border-radius:26px;border:2px solid #ffffff73;background:transparent;color:#fff;font-weight:600;padding:6px 10px;line-height:1.25;text-align:center;display:grid;place-items:center;cursor:pointer}
 .b.p{background:#fff;border-color:#fff;color:#1240c4;font-size:18px}
 .b.fix{background:#d92d1c;border-color:#d92d1c;font-size:18px}
-#mFix label{display:block;font-size:18px;font-weight:600;margin:0 0 8px}
+#mFix label{display:block;font-size:18px;font-weight:600;margin:0 0 2px}
+#fixp{margin:0 0 10px;font-size:14px;line-height:1.4;color:var(--soft)}
 #mFix input{width:100%;height:64px;border-radius:32px;border:0;background:#fff;color:#0d1f5c;font:600 32px var(--num);padding:0 24px;margin-bottom:10px;text-align:center;appearance:textfield;-moz-appearance:textfield}
+#msg{scroll-margin-bottom:16px}
+#fixe{margin:0 0 10px;background:#fff;color:#a51f12;border-radius:14px;padding:7px 14px;font-size:15px}
 #mFix input::-webkit-inner-spin-button{display:none}
 .b:disabled{opacity:.45;cursor:default}
 .b:active{transform:translateY(1px)}
@@ -94,9 +97,10 @@ button{cursor:pointer;touch-action:manipulation}
 </div>
 <form id="mFix" hidden novalidate>
 <label for="right" id="fixn">正確是幾顆？</label>
-<input type="number" id="right" inputmode="numeric" min="0" max="999" autocomplete="off">
+<p id="fixp">會上傳這張原圖來改進辨識，請確認沒拍到病人姓名或藥袋。</p>
+<input type="number" id="right" aria-describedby="fixp" inputmode="numeric" min="0" max="999" autocomplete="off">
+<p id="fixe" role="alert" hidden></p>
 <div class="row"><button class="b fix" id="send" type="submit">送出</button><button class="b" id="nofix" type="button">取消</button></div>
-<p class="msg">會把這張照片（沒有圈圈的原圖）和正確顆數上傳到雲端，用來改進辨識。送出前請確認沒有拍到病人姓名或藥袋。</p>
 </form>
 <p class="msg" id="msg" role="status" hidden></p>
 <div class="sum" id="sum" hidden><p id="sumt"></p><button type="button" id="clr">清除</button></div>
@@ -131,8 +135,8 @@ button{cursor:pointer;touch-action:manipulation}
 </ul></div>
 <p class="care">影像在你的裝置上運算，不會上傳；只有按「勘誤」並送出時，才會上傳那一張照片和正確顆數，用來改進辨識。這是原型，數量請務必再由人核對一次，不要直接當作配藥或服藥的依據。</p>
 </div></section>
-<script src="engine.js?v=6"></script>
-<script src="model.js?v=6"></script>
-<script src="app.js?v=6"></script>
+<script src="engine.js?v=7"></script>
+<script src="model.js?v=7"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

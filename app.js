@@ -301,24 +301,34 @@ async function post(r) { // -> 'sent' | 'later' | 'refused'
   try { const a = await (await fetch(INBOX, { method: 'POST', body: JSON.stringify({ id: r.id, app: r.app, right: r.right, img: await b64(r.jpg) }), signal: stop.signal })).json(); return a.ok ? 'sent' : a.why === 'bad' || a.why === 'big' ? 'refused' : 'later' } catch { return 'later' } finally { clearTimeout(t) }
 }
 function flush() { return sending ??= (async () => { const done = {}; try { for (const r of await outbox('readonly', s => s.getAll())) { const a = done[r.id] = await post(r); if (a === 'later') break; await outbox('readwrite', s => s.delete(r.id)) } } catch { } return done })().finally(() => { sending = null }) }
+// keep the question, the box and 「送出」 above the on-screen keyboard; it shrinks the visual viewport only, so the page has to be moved by hand
+let backTo = 0; const seen = window.visualViewport;
+function reveal() {
+  const f = $('mFix'); if (f.hidden || document.activeElement !== $('right')) return;
+  const t = seen?.offsetTop ?? 0, h = seen?.height ?? innerHeight, a = f.getBoundingClientRect().top - 12 - t, b = $('nofix').getBoundingClientRect().bottom + 14 - t - h, d = b > 0 ? Math.min(b, Math.max(a, 0)) : a < 0 ? a : 0;
+  if (Math.abs(d) > 2) scrollBy(0, d);
+}
+seen?.addEventListener('resize', reveal);
+const oops = t => { $('fixe').hidden = !t; $('fixe').textContent = t || ''; reveal() };
+function closeFix(note) { $('right').blur(); panel(); say(note); setTimeout(() => { scrollTo({ top: backTo, behavior: 'smooth' }); if (note) setTimeout(() => $('msg').scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 450) }, 250) }
 $('fix').onclick = () => {
   if (location.hostname !== HOME) return say(`這一頁不能上傳照片。要勘誤請用 ${HOME}/pill-counter 那一版。`);
-  say(''); $('mHold').hidden = true; $('mFix').hidden = false; $('fixn').textContent = `App 算 ${held.auto.dets.length} 顆，正確是幾顆？`; $('right').value = held.right ?? (held.dets.length !== held.auto.dets.length ? held.dets.length : ''); $('send').disabled = false; $('send').textContent = '送出'; $('right').focus({ preventScroll: true });
+  say(''); $('mHold').hidden = true; $('mFix').hidden = false; $('fixn').textContent = `App 算 ${held.auto.dets.length} 顆，正確是幾顆？`; $('right').value = held.right ?? (held.dets.length !== held.auto.dets.length ? held.dets.length : ''); $('send').disabled = false; $('send').textContent = '送出'; oops(''); backTo = scrollY; $('right').focus(); reveal(); for (const t of [120, 350, 700]) setTimeout(reveal, t);
 };
-$('nofix').onclick = () => { say(''); panel() };
+$('nofix').onclick = () => closeFix('');
 $('mFix').onsubmit = async e => {
-  e.preventDefault(); const t = $('right').value.trim(), n = +t; if (!/^\d{1,3}$/.test(t)) return say('請填 0 到 999 的整數。');
-  const at = held; $('send').disabled = true; $('send').textContent = '上傳中…'; say(''); let a = 'later', kept = true;
+  e.preventDefault(); const t = $('right').value.trim(), n = +t; if (!/^\d{1,3}$/.test(t)) { $('right').focus(); return oops('請填 0 到 999 的整數。') };
+  const at = held; $('send').disabled = true; $('send').textContent = '上傳中…'; oops(''); let a = 'later', kept = true;
   try { const r = await pack(n); try { await outbox('readwrite', s => s.put(r)) } catch { kept = false } if (kept) { await sending; a = (await flush())[r.id] ?? 'later' } else a = await post(r) } catch { kept = false }
   if (held !== at || mode !== 'hold') return; $('send').disabled = false; $('send').textContent = '送出';
-  if (a === 'later' && !kept) return say('沒有傳出去。請確認網路後再按一次「送出」。'); if (a === 'refused') return say('雲端不收這張照片，請換一張再試。');
-  held.right = n; panel(); drawHold(); say(a === 'sent' ? `已上傳，謝謝。App 算 ${at.auto.dets.length} 顆，正確 ${n} 顆。` : INBOX ? '已經先存在這支手機，下次開啟數藥仔時會自動補傳。' : '已經先存在這支手機，等雲端接好就會自動補傳。');
+  if (a === 'later' && !kept) return oops('沒有傳出去。請確認網路後再按一次「送出」。'); if (a === 'refused') return oops('雲端不收這張照片，請換一張再試。');
+  held.right = n; drawHold(); closeFix(a === 'sent' ? `已上傳，謝謝。App 算 ${at.auto.dets.length} 顆，正確 ${n} 顆。` : INBOX ? '已經先存在這支手機，下次開啟數藥仔時會自動補傳。' : '已經先存在這支手機，等雲端接好就會自動補傳。');
 };
 addEventListener('online', flush);
 
 // ---------- start ----------
 new ResizeObserver(fit).observe(stage); sums(); list();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'camera') vid.play().catch(() => { }) });
-const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=6';
+const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=7';
 flush(); startEngine().then(e => { engine = e; $('cam').disabled = false; $('perf').textContent = '模型就緒'; loop() }, e => { $('perf').textContent = '無法啟動'; $('st').textContent = '無法辨識'; say('這個瀏覽器太舊，跑不動辨識模型。請更新系統或改用新版的 Chrome、Safari。（' + e.message + '）') });
 }
