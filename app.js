@@ -277,7 +277,7 @@ $('sens').onchange = () => { if (mode === 'hold') hold(held.img, $('tag').textCo
 
 // ---------- 勘誤: send the untouched picture and the right count to the owner's cloud folder ----------
 // Nothing leaves the phone until 「送出」 is pressed. A report that cannot be sent waits in this browser and goes out later.
-const INBOX = '', HOME = 'whatheham-pixel.github.io';
+const INBOX = 'https://script.google.com/macros/s/AKfycbzcJMA2E9t9F85pRdMkjp9b5-4V4DLcRpD0dm2ZD7Kjd4uQmZ7Di86upl6Y2e5HSfrifQ/exec', HOME = 'whatheham-pixel.github.io';
 let sending = null;
 const db = () => new Promise((ok, no) => { const r = indexedDB.open('pillfix', 1); r.onupgradeneeded = () => r.result.createObjectStore('out', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error) });
 async function outbox(how, f) { const d = await db(); try { return await new Promise((ok, no) => { const t = d.transaction('out', how), q = f(t.objectStore('out')); t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => no(t.error) }) } finally { d.close() } }
@@ -319,6 +319,6 @@ addEventListener('online', flush);
 // ---------- start ----------
 new ResizeObserver(fit).observe(stage); sums(); list();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'camera') vid.play().catch(() => { }) });
-const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=5';
+const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=6';
 flush(); startEngine().then(e => { engine = e; $('cam').disabled = false; $('perf').textContent = '模型就緒'; loop() }, e => { $('perf').textContent = '無法啟動'; $('st').textContent = '無法辨識'; say('這個瀏覽器太舊，跑不動辨識模型。請更新系統或改用新版的 Chrome、Safari。（' + e.message + '）') });
 }
