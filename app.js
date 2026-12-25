@@ -55,21 +55,24 @@ function windowOn(d) { // tight window around the pills, with room for hand shak
 const pxFor = (v, d, room) => Math.min(BMID / median(d.map(p => p[3])), Math.sqrt(room / (v.w * v.h))); // pixels per stage width that show pills at the size the model knows best
 
 // ---------- one product at a time: every pill in view must agree on size and colour ----------
-const far = (p, i, c) => Math.hypot(p[i] - c[0], p[i + 1] - c[1], p[i + 2] - c[2]);
 function agree(c) { // c: candidates down to thr*LOW -> { keep, odd }
   const t = thr(), T = Math.max(SURE, t), sure = c.filter(p => p[5] >= T), area = p => p[2] * p[3];
   if (sure.length < 3) return { keep: c.filter(p => p[5] >= t), odd: [] };
-  const m = median(sure.map(area)), mid = l => [0, 1, 2].map(k => median(l.map(v => v[k]))), pill = mid(sure.map(p => p.slice(6, 9))), back = mid(sure.map(p => p.slice(9, 12)));
+  const m = median(sure.map(area)), mid = l => [0, 1, 2].map(k => median(l.map(v => v[k])));
   // two-tone capsules: learn the colour of each half; a half-hidden one lies anywhere on the line between the two
   const halves = sure.map(p => [p.slice(12, 15), p.slice(15, 18)]), gap = ([a, b]) => a.map((v, k) => v - b[k]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], ref = halves.map(gap).sort((a, b) => dot(b, b) - dot(a, a))[halves.length >> 2];
   const turned = halves.map(h => dot(gap(h), ref) < 0 ? [h[1], h[0]] : h), c1 = mid(turned.map(h => h[0])), c2 = mid(turned.map(h => h[1])), axis = gap([c1, c2]), long = dot(axis, axis);
-  const off = p => { const v = p.slice(6, 9), t = long > 900 ? Math.min(1, Math.max(0, dot(gap([v, c2]), axis) / long)) : .5; return Math.hypot(...v.map((x, k) => x - c2[k] - t * axis[k])) };
-  const spread = median(sure.map(off)), contrast = Math.hypot(...pill.map((v, k) => v - back[k])), keep = [], odd = [];
+  const near1 = v => { const t = long > 900 ? Math.min(1, Math.max(0, dot(gap([v, c2]), axis) / long)) : .5; return Math.hypot(...v.map((x, k) => x - c2[k] - t * axis[k])) }, off = p => near1(p.slice(6, 9));
+  const spread = median(sure.map(off)), tol = Math.max(45, 4 * spread), keep = [], odd = [];
+  // background: only what surrounds a pill and does not look like one (in a tight block the surroundings are other pills)
+  const rings = sure.map(p => p.slice(9, 12)).filter(v => near1(v) > tol), back = rings.length >= 3 ? mid(rings) : null, far = p => back ? Math.hypot(p[6] - back[0], p[7] - back[1], p[8] - back[2]) : 1e9;
   for (const p of c) {
-    const q = area(p) / m, fit = q > FIT[0] && q < FIT[1], near = q > NEAR[0] && q < NEAR[1], d = off(p), same = d < Math.max(16, 3 * spread) && (contrast < 20 || d < far(p, 6, back));
-    if (fit && p[5] >= T || fit && same && p[5] >= t || near && same && p[5] >= t * LOW) keep.push(p); else if (!fit && p[5] >= T) odd.push(p);
+    const q = area(p) / m, fit = q > FIT[0] && q < FIT[1], near = q > NEAR[0] && q < NEAR[1], d = off(p), same = d < tol && d < far(p);
+    if (fit && p[5] >= T || (near || fit && same) && p[5] >= t || near && same && p[5] >= t * LOW) keep.push(p); else if (!fit && q > .3 && p[5] >= T) odd.push(p); // far smaller marks are print, not pills
   }
-  return { keep: part(keep), odd };
+  // pills lie flat, so two centres are never closer than about 1.6 half widths: anything much closer is the same pill twice, or one lying on another
+  const flat = []; for (const p of part(keep).sort((a, b) => b[5] - a[5])) if (!flat.some(q => Math.max(apart(p, q), apart(q, p)) < SEP)) flat.push(p); else if (p[5] >= T) odd.push(p);
+  return { keep: flat, odd };
 }
 
 // Two capsules lying side by side, same colours the same way round, can read as one fat capsule.
@@ -203,7 +206,7 @@ async function hold(img, label) {
   $('tag').textContent = label; $('tag').classList.remove('live'); $('torch').hidden = true; warn(''); say(''); panel();
   while (busy) await new Promise(r => setTimeout(r, 8));
   busy = true; try { const r = await careful(); held.dets = order(r.keep); held.odd = r.odd } catch (e) { say('辨識中斷了：' + e.message) } busy = false; if (mode !== 'hold') return;
-  const n = held.dets.length; if (held.odd.length) warn(`有 ${held.odd.length} 個大小不同的沒算進去（虛線），點一下可以加入`); else if (held.live != null && held.live !== n) warn(`即時看到 ${held.live} 顆，定格算出 ${n} 顆，請仔細核對`);
+  const n = held.dets.length; if (held.odd.length) warn(`有 ${held.odd.length} 個沒算進去（虛線：大小不同或疑似重疊），點一下可以加入`); else if (held.live != null && held.live !== n) warn(`即時看到 ${held.live} 顆，定格算出 ${n} 顆，請仔細核對`);
   drawHold();
 }
 function drawHold() { paint(held.dets, true, held.odd); count(held.dets.length, 'hold'); $('undo').disabled = !held.undo.length }
@@ -275,6 +278,6 @@ $('sens').onchange = () => { if (mode === 'hold') hold(held.img, $('tag').textCo
 // ---------- start ----------
 new ResizeObserver(fit).observe(stage); sums(); list();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'camera') vid.play().catch(() => { }) });
-const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=3';
+const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=4';
 startEngine().then(e => { engine = e; $('cam').disabled = false; $('perf').textContent = '模型就緒'; loop() }, e => { $('perf').textContent = '無法啟動'; $('st').textContent = '無法辨識'; say('這個瀏覽器太舊，跑不動辨識模型。請更新系統或改用新版的 Chrome、Safari。（' + e.message + '）') });
 }
