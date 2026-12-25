@@ -9,7 +9,7 @@ const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('pill.'
 let mode = 'demo';          // demo | camera | video | hold
 let engine = null, busy = false, stream = null, demo = null, heldFrom = 'demo';
 let hist = [], times = [], ms = 0, wasStable = false, loopId = 0;
-let held = { img: null, dets: [], odd: [], undo: [], live: 0 };
+let held = { img: null, dets: [], odd: [], live: 0, right: null, src: null, auto: null, tapped: false };
 let batches = store.get('batches', []);
 $('goal').value = store.get('goal', ''); $('sens').value = store.get('sens', 50);
 // slider 0..100 -> score threshold; 50 is the value tuned on test photos
@@ -159,7 +159,7 @@ function count(n, s) {
   $('num').textContent = n; $('num').classList.toggle('long', n > 99);
   const g = mode === 'demo' ? 0 : +$('goal').value || 0, sd = $('side'); let a, b, c = '';
   if (g) { a = n === g ? '剛好' : n < g ? `還差 ${g - n} 顆` : `多了 ${n - g} 顆`; b = s === 'wait' ? `目標 ${g}・確認中` : `目標 ${g} 顆`; c = s === 'wait' ? '' : n === g ? 'ok' : 'bad' }
-  else if (s === 'hold') { a = '共 ' + n + ' 顆'; b = '定格，可點按修正'; c = 'ok' }
+  else if (s === 'hold') { a = '共 ' + n + ' 顆'; b = held.right != null ? '已勘誤' : '定格，可點按修正'; c = 'ok' }
   else { a = s === 'ok' ? '數量穩定' : '確認中'; b = s === 'ok' ? '可以定格核對' : '請稍微拿穩'; c = s }
   if ($('st').textContent !== a) $('st').textContent = a; if ($('st2').textContent !== b) $('st2').textContent = b; sd.className = 's ' + c;
 }
@@ -199,17 +199,18 @@ function merge(L) { // the same pill in several looks: scores average, a look th
   const G = []; for (const d of L) { const used = new Set; for (const q of [...d].sort((a, b) => b[5] - a[5])) { let j = -1, m = .7; G.forEach((g, i) => { if (!used.has(i) && Math.abs(g[0][0] - q[0]) < g[0][2] + q[2]) { const e = Math.max(apart(q, g[0]), apart(g[0], q)); if (e < m) { m = e; j = i } } }); if (j < 0) { G.push([q, q[5], q[5]]); used.add(G.length - 1) } else { const g = G[j]; used.add(j); g[1] += q[5]; if (q[5] > g[2]) { g[0] = q; g[2] = q[5] } } } }
   const out = []; for (const p of G.map(([q, s]) => { const p = [...q]; p[5] = s / L.length; return p }).sort((a, b) => b[5] - a[5])) if (!out.some(q => Math.max(apart(p, q), apart(q, p)) < .6)) out.push(p); return out;
 }
-async function hold(img, label) {
-  if (!engine) return; const from = mode; held = { img, dets: [], odd: [], undo: [], live: from === 'hold' || !hist.length ? null : median(hist.slice(-9)) };
+const total = () => held.right ?? held.dets.length;
+async function hold(img, label, src = null) {
+  if (!engine) return; const from = mode; held = { img, dets: [], odd: [], live: from === 'hold' || !hist.length ? null : median(hist.slice(-9)), right: null, src, auto: null, tapped: false, how: from === 'hold' ? held.how : src ? 'photo' : from }; $('fix').disabled = true;
   if (from !== 'hold') heldFrom = from; mode = 'hold'; loopId++; vid.pause();
   pic.width = img.width; pic.height = img.height; pc.drawImage(img, 0, 0); vid.hidden = true; pic.hidden = false; oc.clearRect(0, 0, over.width, over.height);
   $('tag').textContent = label; $('tag').classList.remove('live'); $('torch').hidden = true; warn(''); say(''); panel();
   while (busy) await new Promise(r => setTimeout(r, 8));
-  busy = true; try { const r = await careful(); held.dets = order(r.keep); held.odd = r.odd } catch (e) { say('辨識中斷了：' + e.message) } busy = false; if (mode !== 'hold') return;
+  busy = true; try { const r = await careful(); held.dets = order(r.keep); held.odd = r.odd; held.auto = { dets: held.dets, odd: held.odd }; $('fix').disabled = false } catch (e) { say('辨識中斷了：' + e.message) } busy = false; if (mode !== 'hold') return;
   const n = held.dets.length; if (held.odd.length) warn(`有 ${held.odd.length} 個沒算進去（虛線：大小不同或疑似重疊），點一下可以加入`); else if (held.live != null && held.live !== n) warn(`即時看到 ${held.live} 顆，定格算出 ${n} 顆，請仔細核對`);
   drawHold();
 }
-function drawHold() { paint(held.dets, true, held.odd); count(held.dets.length, 'hold'); $('undo').disabled = !held.undo.length }
+function drawHold() { paint(held.dets, true, held.odd); count(total(), 'hold') }
 function snap() { // copy what the stage shows now
   const [w, h] = box(), c = document.createElement('canvas'); let k;
   if (mode === 'demo') { k = Math.min(1, 1280 / Math.max(pic.width, pic.height)); c.width = pic.width * k; c.height = pic.height * k; c.getContext('2d').drawImage(pic, 0, 0, c.width, c.height); return c }
@@ -217,11 +218,11 @@ function snap() { // copy what the stage shows now
 }
 over.addEventListener('click', e => {
   if (mode !== 'hold') return; const r = over.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.width, tip = 14 / r.width;
-  held.undo.push([held.dets, held.odd]); let best = -1, bd = 1;
+  held.tapped = true; held.right = null; let best = -1, bd = 1;
   const all = [...held.dets, ...held.odd]; all.forEach((p, i) => { const dx = x - p[0], dy = y - p[1], c = Math.cos(p[4]), s = Math.sin(p[4]), a = Math.max(tip, p[2]), b = Math.max(tip, p[3]), q = Math.hypot((dx * c + dy * s) / a, (-dx * s + dy * c) / b); if (q < bd) { bd = q; best = i } });
   if (best >= held.dets.length) { held.dets = order([...held.dets, [...all[best].slice(0, 5), 1]]); held.odd = held.odd.filter(p => p !== all[best]) }
-  else if (best >= 0) held.dets = held.dets.filter((_, i) => i !== best);
-  else { const m = held.dets.length ? Math.sqrt(median(held.dets.map(p => p[2])) * median(held.dets.map(p => p[3]))) : .035; held.dets = order([...held.dets, [x, y, m, m, 0, 1]]) }
+  else if (best >= 0) { const p = held.dets[best]; held.dets = held.dets.filter(q => q !== p); if (!p[6]) held.odd = [...held.odd, p] }
+  else { const m = held.dets.length ? Math.sqrt(median(held.dets.map(p => p[2])) * median(held.dets.map(p => p[3]))) : .035; held.dets = order([...held.dets, [x, y, m, m, 0, 1, 1]]) }
   warn(''); drawHold();
 });
 
@@ -240,7 +241,7 @@ async function openCam() {
 function live(m, label) { mode = m; hist = []; times = []; tracks = []; view = null; best = null; wasStable = false; pic.hidden = m !== 'demo'; vid.hidden = m === 'demo'; vid.style.objectFit = m === 'video' ? 'contain' : 'cover'; $('tag').textContent = label; $('tag').classList.toggle('live', m === 'camera'); warn(''); count(0, 'wait'); panel(); loop() }
 function closeCam() { stream?.getTracks().forEach(t => t.stop()); stream = null; vid.pause(); vid.srcObject = null; $('torch').hidden = true; $('torch').setAttribute('aria-pressed', 'false'); live('demo', '示範畫面') }
 function panel() {
-  const h = mode === 'hold', run = mode === 'camera' || mode === 'video'; $('mLive').hidden = h; $('mHold').hidden = !h; $('cam').hidden = run; $('hold').hidden = !run; $('stop').hidden = !run; $('stop').textContent = mode === 'video' ? '關閉影片' : '關閉鏡頭'; $('lp').hidden = $('lv').hidden = run;
+  $('mFix').hidden = true; const h = mode === 'hold', run = mode === 'camera' || mode === 'video'; $('mLive').hidden = h; $('mHold').hidden = !h; $('cam').hidden = run; $('hold').hidden = !run; $('stop').hidden = !run; $('stop').textContent = mode === 'video' ? '關閉影片' : '關閉鏡頭'; $('lp').hidden = $('lv').hidden = run;
   const again = stream ? '繼續用鏡頭數' : heldFrom === 'video' ? '繼續播影片' : '重新開始'; $('again').textContent = again;
 }
 $('cam').onclick = openCam; $('stop').onclick = closeCam;
@@ -251,21 +252,20 @@ $('fp').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return; say('');
   try {
     const b = await createImageBitmap(f, { imageOrientation: 'from-image' }), [w, h] = box(), k = Math.min(1, 2200 / Math.max(b.width, b.height)), iw = b.width * k, ih = b.height * k, s = Math.max(iw / w, ih / h), c = document.createElement('canvas');
-    c.width = Math.round(w * s); c.height = Math.round(h * s); const g = c.getContext('2d'); g.fillStyle = '#0f37ab'; g.fillRect(0, 0, c.width, c.height); g.drawImage(b, (c.width - iw) / 2, (c.height - ih) / 2, iw, ih); hist = []; hold(c, '照片');
+    c.width = Math.round(w * s); c.height = Math.round(h * s); const g = c.getContext('2d'); g.fillStyle = '#0f37ab'; g.fillRect(0, 0, c.width, c.height); g.drawImage(b, (c.width - iw) / 2, (c.height - ih) / 2, iw, ih); hist = []; hold(c, '照片', { file: f, x: (c.width - iw) / 2 / c.width, y: (c.height - ih) / 2 / c.width, w: iw / c.width });
   } catch { say('這張照片打不開，請換一張 JPG 或 PNG。') }
 };
 $('fv').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; say(''); if (vid.src) URL.revokeObjectURL(vid.src); vid.srcObject = null; vid.src = URL.createObjectURL(f); vid.loop = true; vid.onerror = () => { if (vid.src && mode === 'video') { say('這段影片打不開，請換一段 MP4。'); closeCam() } }; live('video', '影片即時計數'); try { await vid.play() } catch { say('影片沒有自動播放，請再選一次。') } };
 
 // ---------- totals, records ----------
 function sums() { $('sum').hidden = !batches.length; const t = batches.reduce((a, b) => a + b, 0), p = $('sumt'); p.textContent = `累計 ${batches.length} 批：${batches.join(' + ')} = `; const b = document.createElement('b'); b.textContent = t; p.append(b); store.set('batches', batches) }
-$('addb').onclick = () => { batches.push(held.dets.length); sums(); $('again').click() };
+$('addb').onclick = () => { batches.push(total()); sums(); $('again').click() };
 $('clr').onclick = () => { batches = []; sums() };
-$('undo').onclick = () => { if (held.undo.length) { [held.dets, held.odd] = held.undo.pop(); drawHold() } };
 $('save').onclick = () => {
   const c = document.createElement('canvas'), k = 320 / Math.max(held.img.width, held.img.height); c.width = held.img.width * k; c.height = held.img.height * k; const g = c.getContext('2d'); g.drawImage(held.img, 0, 0, c.width, c.height); g.drawImage(over, 0, 0, c.width, c.height);
-  const recs = store.get('recs', []); recs.unshift({ t: Date.now(), n: held.dets.length, g: +$('goal').value || 0, i: c.toDataURL('image/jpeg', .7) });
+  const recs = store.get('recs', []); recs.unshift({ t: Date.now(), n: total(), g: +$('goal').value || 0, i: c.toDataURL('image/jpeg', .7) });
   while (recs.length > 60) recs.pop(); let ok = store.set('recs', recs); while (!ok && recs.length > 1) { recs.pop(); ok = store.set('recs', recs) }
-  say(ok ? `已儲存 ${held.dets.length} 顆。` : '這個瀏覽器不讓網頁存資料，紀錄沒有存下來。'); list();
+  say(ok ? `已儲存 ${total()} 顆。` : '這個瀏覽器不讓網頁存資料，紀錄沒有存下來。'); list();
 };
 function list() {
   const recs = store.get('recs', []), ul = $('list'); $('none').hidden = !!recs.length;
@@ -273,11 +273,52 @@ function list() {
 }
 $('goal').oninput = () => { store.set('goal', $('goal').value); if (mode === 'hold') drawHold() };
 $('sens').oninput = () => store.set('sens', $('sens').value);
-$('sens').onchange = () => { if (mode === 'hold') hold(held.img, $('tag').textContent) };
+$('sens').onchange = () => { if (mode === 'hold') hold(held.img, $('tag').textContent, held.src) };
+
+// ---------- 勘誤: send the untouched picture and the right count to the owner's cloud folder ----------
+// Nothing leaves the phone until 「送出」 is pressed. A report that cannot be sent waits in this browser and goes out later.
+const INBOX = '', HOME = 'whatheham-pixel.github.io';
+let sending = null;
+const db = () => new Promise((ok, no) => { const r = indexedDB.open('pillfix', 1); r.onupgradeneeded = () => r.result.createObjectStore('out', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error) });
+async function outbox(how, f) { const d = await db(); try { return await new Promise((ok, no) => { const t = d.transaction('out', how), q = f(t.objectStore('out')); t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => no(t.error) }) } finally { d.close() } }
+async function original() { // the picture without rings, and how to turn stage units into picture units
+  if (!held.src) return [held.img, p => p];
+  const { file, x, y, w } = held.src, b = await createImageBitmap(file, { imageOrientation: 'from-image' }), k = Math.min(1, 3000 / Math.max(b.width, b.height)), c = document.createElement('canvas');
+  c.width = Math.round(b.width * k); c.height = Math.round(b.height * k); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); b.close?.();
+  return [c, p => [(p[0] - x) / w, (p[1] - y) / w, p[2] / w, p[3] / w, ...p.slice(4)]];
+}
+async function pack(right) { // one JPEG; the numbers and ring positions ride inside it as a JPEG comment
+  const [c, to] = await original(), list = d => d.map(p => to(p).slice(0, 6).map(v => +v.toFixed(4)));
+  const note = { v: 5, app: held.auto.dets.length, right, how: held.how, live: held.live, sens: +$('sens').value, size: [c.width, c.height], dets: list(held.auto.dets), odd: list(held.auto.odd), fixed: held.tapped ? list(held.dets) : null };
+  const j = new Uint8Array(await (await new Promise(r => c.toBlob(r, 'image/jpeg', .92))).arrayBuffer()), t = new TextEncoder().encode('PILLFIX ' + JSON.stringify(note)).slice(0, 65000);
+  const at = j[2] === 255 && j[3] === 224 ? 4 + j[4] * 256 + j[5] : 2, n = t.length + 2, o = new Uint8Array(j.length + n + 2);
+  o.set(j.subarray(0, at)); o.set([255, 254, n >> 8, n & 255], at); o.set(t, at + 4); o.set(j.subarray(at), at + n + 2);
+  return { id: Array.from(crypto.getRandomValues(new Uint8Array(12)), v => (v % 36).toString(36)).join(''), app: note.app, right, jpg: new Blob([o], { type: 'image/jpeg' }) };
+}
+const b64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1)); r.onerror = () => no(r.error); r.readAsDataURL(blob) });
+async function post(r) { // -> 'sent' | 'later' | 'refused'
+  if (!INBOX) return 'later'; const stop = new AbortController, t = setTimeout(() => stop.abort(), 90000);
+  try { const a = await (await fetch(INBOX, { method: 'POST', body: JSON.stringify({ id: r.id, app: r.app, right: r.right, img: await b64(r.jpg) }), signal: stop.signal })).json(); return a.ok ? 'sent' : a.why === 'bad' || a.why === 'big' ? 'refused' : 'later' } catch { return 'later' } finally { clearTimeout(t) }
+}
+function flush() { return sending ??= (async () => { const done = {}; try { for (const r of await outbox('readonly', s => s.getAll())) { const a = done[r.id] = await post(r); if (a === 'later') break; await outbox('readwrite', s => s.delete(r.id)) } } catch { } return done })().finally(() => { sending = null }) }
+$('fix').onclick = () => {
+  if (location.hostname !== HOME) return say(`這一頁不能上傳照片。要勘誤請用 ${HOME}/pill-counter 那一版。`);
+  say(''); $('mHold').hidden = true; $('mFix').hidden = false; $('fixn').textContent = `App 算 ${held.auto.dets.length} 顆，正確是幾顆？`; $('right').value = held.right ?? (held.dets.length !== held.auto.dets.length ? held.dets.length : ''); $('send').disabled = false; $('send').textContent = '送出'; $('right').focus({ preventScroll: true });
+};
+$('nofix').onclick = () => { say(''); panel() };
+$('mFix').onsubmit = async e => {
+  e.preventDefault(); const t = $('right').value.trim(), n = +t; if (!/^\d{1,3}$/.test(t)) return say('請填 0 到 999 的整數。');
+  const at = held; $('send').disabled = true; $('send').textContent = '上傳中…'; say(''); let a = 'later', kept = true;
+  try { const r = await pack(n); try { await outbox('readwrite', s => s.put(r)) } catch { kept = false } if (kept) { await sending; a = (await flush())[r.id] ?? 'later' } else a = await post(r) } catch { kept = false }
+  if (held !== at || mode !== 'hold') return; $('send').disabled = false; $('send').textContent = '送出';
+  if (a === 'later' && !kept) return say('沒有傳出去。請確認網路後再按一次「送出」。'); if (a === 'refused') return say('雲端不收這張照片，請換一張再試。');
+  held.right = n; panel(); drawHold(); say(a === 'sent' ? `已上傳，謝謝。App 算 ${at.auto.dets.length} 顆，正確 ${n} 顆。` : INBOX ? '已經先存在這支手機，下次開啟數藥仔時會自動補傳。' : '已經先存在這支手機，等雲端接好就會自動補傳。');
+};
+addEventListener('online', flush);
 
 // ---------- start ----------
 new ResizeObserver(fit).observe(stage); sums(); list();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'camera') vid.play().catch(() => { }) });
-const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=4';
-startEngine().then(e => { engine = e; $('cam').disabled = false; $('perf').textContent = '模型就緒'; loop() }, e => { $('perf').textContent = '無法啟動'; $('st').textContent = '無法辨識'; say('這個瀏覽器太舊，跑不動辨識模型。請更新系統或改用新版的 Chrome、Safari。（' + e.message + '）') });
+const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=5';
+flush(); startEngine().then(e => { engine = e; $('cam').disabled = false; $('perf').textContent = '模型就緒'; loop() }, e => { $('perf').textContent = '無法啟動'; $('st').textContent = '無法辨識'; say('這個瀏覽器太舊，跑不動辨識模型。請更新系統或改用新版的 Chrome、Safari。（' + e.message + '）') });
 }
