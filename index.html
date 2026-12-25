@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>即時數藥</title>
+<meta name="description" content="對著桌上的藥丸，用鏡頭即時數顆數。影像只在你的手機上運算，不會上傳。">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="theme-color" content="#1748d4">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#1748d4,#0b1f66);--deep:light-dark(#0f37ab,#081748);--ink:#fff;--soft:light-dark(#d5e0ff,#b9c8f6);--paper:light-dark(#fff,#13235e);--pink:light-dark(#0d1f5c,#f3f6ff);--mute:light-dark(#4a5a92,#aebbe8);--line:light-dark(#d9e1f7,#2b3f88);--red:#f0402f;--sans:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;--num:Rubik,var(--sans)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);overflow-x:clip;-webkit-text-size-adjust:100%}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 6px var(--red)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;align-items:center;gap:12px;height:52px;padding:0 16px;max-width:1240px;margin:auto}
+.top h1{font-size:20px;line-height:1.05;margin:0;font-weight:700}
+.top p{margin:0 0 0 auto;font-size:13px;color:var(--soft);font-variant-numeric:tabular-nums;white-space:nowrap}
+.app{max-width:1240px;margin:auto}
+.stage{position:relative;height:min(128vw,55svh);min-height:300px;background:var(--deep);overflow:hidden;touch-action:manipulation}
+.stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.tag{position:absolute;left:12px;top:12px;background:#0b1f66d9;color:#fff;border-radius:99px;padding:4px 12px;font-size:14px;z-index:3;max-width:calc(100% - 80px);pointer-events:none}
+.tag.live::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--red);margin-right:7px}
+.torch{position:absolute;right:12px;top:12px;z-index:3;border:0;border-radius:99px;min-height:44px;padding:0 16px;background:#0b1f66d9;color:#fff}
+.torch[aria-pressed=true]{background:#fff;color:#0b1f66}
+.warn{position:absolute;left:12px;right:12px;bottom:12px;z-index:3;margin:0 auto;width:fit-content;max-width:calc(100% - 24px);background:#fff;color:#a51f12;border-radius:14px;padding:7px 14px;font-size:14px;line-height:1.4;pointer-events:none}
+.cap{position:relative;z-index:4;display:grid;grid-template-columns:1fr 1fr;width:min(92%,440px);height:96px;margin:14px auto 0;border-radius:52px;overflow:hidden;background:#fff;box-shadow:0 8px 20px #04103f4d}
+.cap .n{background:var(--red);color:#fff;font:600 68px/96px var(--num);text-align:center;font-variant-numeric:tabular-nums;letter-spacing:-.02em;transition:background .2s}
+.cap .n.long{font-size:58px}
+.cap .s{color:#0d1f5c;display:flex;flex-direction:column;justify-content:center;padding:0 22px 0 16px;line-height:1.25}
+.cap .s b{font-size:21px}.cap .s span{font-size:14px;color:#4a5a92}
+.cap .s.ok b{color:#1748d4}.cap .s.bad b{color:#c92a1b}
+</style>
+<header class="top"><h1>即時數藥</h1><p id="perf">載入辨識模型…</p></header>
+<main class="app">
+<div class="cols">
+<section class="view" aria-label="畫面">
+<div class="stage" id="stage">
+<canvas id="pic"></canvas>
+<video id="vid" playsinline muted hidden></video>
+<canvas id="over" aria-label="已圈出的藥丸，定格後可點按修正"></canvas>
+<div class="tag" id="tag">示範畫面</div>
+<button class="torch" id="torch" type="button" aria-pressed="false" hidden>補光</button>
+<p class="warn" id="warn" role="status" hidden></p>
+</div>
+<div class="cap"><div class="n" id="num">0</div><div class="s" id="side" aria-live="polite"><b id="st">準備中</b><span id="st2">顆</span></div></div>
+</section>
+<style>
+.ctl{padding:16px 16px 24px}
+.row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px}
+.row+.row{margin-top:10px}
+.b{min-height:52px;border-radius:26px;border:2px solid #ffffff73;background:transparent;color:#fff;font-weight:600;padding:6px 10px;line-height:1.25;text-align:center;display:grid;place-items:center;cursor:pointer}
+.b.p{background:#fff;border-color:#fff;color:#1240c4;font-size:18px}
+.b:disabled{opacity:.45;cursor:default}
+.b:active{transform:translateY(1px)}
+.b input{position:absolute;opacity:0;width:1px;height:1px}
+.b:focus-within{outline:3px solid #fff;outline-offset:2px}
+.msg{margin:12px 0 0;background:var(--deep);border-radius:16px;padding:12px 16px;font-size:15px}
+.set{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:18px}
+.set label{font-size:14px;color:var(--soft);display:block;margin-bottom:4px}
+.set input[type=number]{width:100%;height:48px;border-radius:24px;border:0;background:var(--deep);color:#fff;font:500 20px var(--num);padding:0 18px}
+.set input[type=number]::placeholder{color:#a9baf0;font:16px var(--sans)}
+.set input[type=range]{width:100%;height:48px;margin:0;accent-color:#fff}
+.sum{display:flex;align-items:center;gap:10px;margin-top:16px;background:var(--deep);border-radius:24px;padding:8px 8px 8px 18px}
+.sum p{margin:0;flex:1;font-size:15px;overflow-wrap:anywhere}.sum b{font:600 22px var(--num)}
+.sum button{border:0;background:#ffffff24;color:#fff;border-radius:20px;min-height:44px;padding:0 16px}
+</style>
+<section class="ctl" aria-label="操作">
+<div id="mLive">
+<div class="row"><button class="b p" id="cam" type="button" disabled>開啟鏡頭</button><button class="b p" id="hold" type="button" hidden>定格核對</button></div>
+<div class="row"><label class="b" id="lp">拍照或選照片<input type="file" id="fp" accept="image/*"></label><label class="b" id="lv">錄影或選影片<input type="file" id="fv" accept="video/*"></label><button class="b" id="stop" type="button" hidden>關閉鏡頭</button></div>
+</div>
+<div id="mHold" hidden>
+<div class="row"><button class="b p" id="save" type="button">儲存結果</button><button class="b" id="again" type="button">繼續數</button></div>
+<div class="row"><button class="b" id="addb" type="button">加入累計</button><button class="b" id="undo" type="button" disabled>復原修正</button></div>
+<p class="msg">點圈起來的藥丸可以刪掉，點空白處可以補一顆。紅圈是模型比較沒把握的，請優先看。</p>
+</div>
+<p class="msg" id="msg" role="status" hidden></p>
+<div class="sum" id="sum" hidden><p id="sumt"></p><button type="button" id="clr">清除</button></div>
+<div class="set">
+<div><label for="goal">目標顆數（可不填）</label><input type="number" id="goal" inputmode="numeric" min="0" max="999" placeholder="例如 28"></div>
+<div><label for="sens">靈敏度</label><input type="range" id="sens" min="0" max="100" value="50"></div>
+</div>
+</section>
+</div>
+</main>
+<style>
+.pap{background:var(--paper);color:var(--pink)}
+.in{max-width:1240px;margin:auto;padding:28px 16px 40px;display:grid;gap:32px}
+.in h2{font-size:22px;margin:0 0 10px;line-height:1.2}
+.in ul{margin:0;padding:0;list-style:none}
+.how li{padding:10px 0;border-bottom:1px solid var(--line)}
+.how b{display:block}.how span{color:var(--mute);font-size:15px}
+.rec li{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.rec img{width:64px;height:64px;object-fit:cover;border-radius:12px;display:block;background:var(--line)}
+.rec b{font:600 24px/1.1 var(--num)}.rec small{display:block;font-size:14px;color:var(--mute)}
+.rec button{border:0;background:transparent;color:var(--mute);min-height:44px;padding:0 8px;text-decoration:underline}
+.none{color:var(--mute);margin:0}
+.care{margin:0;font-size:15px;color:var(--mute)}
+@media(min-width:860px){.cols{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);gap:28px;padding:0 16px 36px;align-items:start}.stage{height:min(72svh,680px);border-radius:28px}.ctl{padding:8px 0}.in{grid-template-columns:1fr 1fr;gap:56px}.care{grid-column:1/-1}}
+</style>
+<section class="pap"><div class="in">
+<div class="rec"><h2>儲存的結果</h2><ul id="list"></ul><p class="none" id="none">還沒有紀錄。定格後按「儲存結果」，日期、顆數和照片會留在這個瀏覽器裡。</p></div>
+<div class="how"><h2>這樣放最準</h2><ul>
+<li><b>底色和藥丸要分得開</b><span>白色藥丸放深色霧面底，避免玻璃和反光桌面。</span></li>
+<li><b>鋪平，不要疊起來</b><span>互相碰到沒關係，疊在上面會擋住下面那顆。</span></li>
+<li><b>鏡頭在正上方，全部入鏡</b><span>只數畫面裡看得到的藥丸，靠邊的容易漏掉。</span></li>
+</ul></div>
+<p class="care">影像只在你的裝置上運算，不會上傳。這是原型，數量請務必再由人核對一次，不要直接當作配藥或服藥的依據。</p>
+</div></section>
+<script src="engine.js"></script>
+<script src="model.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
