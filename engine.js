@@ -5,11 +5,11 @@ const WASM_FAST='AGFzbQEAAAABWA1gAABgAX8Bf2ACf38AYAABf2AHf39/fX1/fwF/YAZ/f39/f38
 function pillCore() { // self-contained: also runs inside the worker
   let e, px, out;
   const MAX = 1000;
-  function tint(data, w, h, p) { // mean colour inside the pill, median colour just outside it
+  function tint(data, w, h, p) { // colours: whole pill, just outside it, then each half on its own (two-tone capsules)
     const co = Math.cos(p[4]), si = Math.sin(p[4]), at = (u, v) => { const x = Math.min(w - 1, Math.max(0, p[0] + u * co - v * si | 0)), y = Math.min(h - 1, Math.max(0, p[1] + u * si + v * co | 0)); return (y * w + x) * 4 };
-    const m = [0, 0, 0], ring = [[], [], []];
-    for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6, c = Math.cos(a), s = Math.sin(a); for (const f of [.25, .65]) { const i = at(c * p[2] * f, s * p[3] * f); for (let q = 0; q < 3; q++) m[q] += data[i + q] / 24 } const i = at(c * (p[2] + p[3] * .45), s * p[3] * 1.45); for (let q = 0; q < 3; q++) ring[q].push(data[i + q]) }
-    return m.concat(ring.map(l => l.sort((x, y) => x - y)[6]));
+    const m = [0, 0, 0], ring = [[], [], []], half = [[0, 0, 0, 0], [0, 0, 0, 0]];
+    for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6, c = Math.cos(a), s = Math.sin(a); for (const f of [.25, .65]) { const i = at(c * p[2] * f, s * p[3] * f), e = c * p[2] * f; for (let q = 0; q < 3; q++) m[q] += data[i + q] / 24; if (Math.abs(c) > .3) { const l = half[e > 0 ? 0 : 1]; for (let q = 0; q < 3; q++) l[q] += data[i + q]; l[3]++ } } const i = at(c * (p[2] + p[3] * .45), s * p[3] * 1.45); for (let q = 0; q < 3; q++) ring[q].push(data[i + q]) }
+    return m.concat(ring.map(l => l.sort((x, y) => x - y)[6]), ...half.map(l => l.slice(0, 3).map(v => v / l[3])));
   }
   return {
     async init(m) {
@@ -25,7 +25,7 @@ function pillCore() { // self-contained: also runs inside the worker
       const t = performance.now(), into = new Uint8Array(e.memory.buffer, px, w * h * 4);
       if (flip) { const s = new Uint32Array(data.buffer), d = new Uint32Array(e.memory.buffer, px, w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) d[y * w + x] = s[y * w + w - 1 - x] } else into.set(data);
       const n = e.run(px, w, h, thr, nms, out, MAX), r = new Float32Array(e.memory.buffer, out, n * 7), dets = [];
-      for (let i = 0; i < n; i++) { // x, y, half length, half width, angle, score, pill colour (3), colour around it (3)
+      for (let i = 0; i < n; i++) { // x, y, half length, half width, angle, score, colours (12, see tint)
         const p = Array.from(r.subarray(i * 7, i * 7 + 6)); if (flip) { p[0] = w - p[0]; p[4] = -p[4] } dets.push(p.concat(tint(data, w, h, p)));
       }
       return { dets, ms: performance.now() - t };

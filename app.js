@@ -59,13 +59,38 @@ const far = (p, i, c) => Math.hypot(p[i] - c[0], p[i + 1] - c[1], p[i + 2] - c[2
 function agree(c) { // c: candidates down to thr*LOW -> { keep, odd }
   const t = thr(), T = Math.max(SURE, t), sure = c.filter(p => p[5] >= T), area = p => p[2] * p[3];
   if (sure.length < 3) return { keep: c.filter(p => p[5] >= t), odd: [] };
-  const m = median(sure.map(area)), mid = i => [0, 1, 2].map(k => median(sure.map(p => p[i + k]))), pill = mid(6), back = mid(9);
-  const spread = median(sure.map(p => far(p, 6, pill))), contrast = Math.hypot(...pill.map((v, k) => v - back[k])), keep = [], odd = [];
+  const m = median(sure.map(area)), mid = l => [0, 1, 2].map(k => median(l.map(v => v[k]))), pill = mid(sure.map(p => p.slice(6, 9))), back = mid(sure.map(p => p.slice(9, 12)));
+  // two-tone capsules: learn the colour of each half; a half-hidden one lies anywhere on the line between the two
+  const halves = sure.map(p => [p.slice(12, 15), p.slice(15, 18)]), gap = ([a, b]) => a.map((v, k) => v - b[k]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], ref = halves.map(gap).sort((a, b) => dot(b, b) - dot(a, a))[halves.length >> 2];
+  const turned = halves.map(h => dot(gap(h), ref) < 0 ? [h[1], h[0]] : h), c1 = mid(turned.map(h => h[0])), c2 = mid(turned.map(h => h[1])), axis = gap([c1, c2]), long = dot(axis, axis);
+  const off = p => { const v = p.slice(6, 9), t = long > 900 ? Math.min(1, Math.max(0, dot(gap([v, c2]), axis) / long)) : .5; return Math.hypot(...v.map((x, k) => x - c2[k] - t * axis[k])) };
+  const spread = median(sure.map(off)), contrast = Math.hypot(...pill.map((v, k) => v - back[k])), keep = [], odd = [];
   for (const p of c) {
-    const q = area(p) / m, fit = q > FIT[0] && q < FIT[1], near = q > NEAR[0] && q < NEAR[1], d = far(p, 6, pill), same = d < Math.max(16, 3 * spread) && (contrast < 20 || d < far(p, 6, back));
+    const q = area(p) / m, fit = q > FIT[0] && q < FIT[1], near = q > NEAR[0] && q < NEAR[1], d = off(p), same = d < Math.max(16, 3 * spread) && (contrast < 20 || d < far(p, 6, back));
     if (fit && p[5] >= T || fit && same && p[5] >= t || near && same && p[5] >= t * LOW) keep.push(p); else if (!fit && p[5] >= T) odd.push(p);
   }
-  return { keep, odd };
+  return { keep: part(keep), odd };
+}
+
+// Two capsules lying side by side, same colours the same way round, can read as one fat capsule.
+// One product has one width, so a pill much wider than its neighbours is parted into two.
+function part(d) {
+  if (d.length < 5) return d;
+  const b = d.map(p => Math.log(p[3])), m = median(b), ma = median(d.map(p => p[2])), fit = d.length >= 8; let c = [m, 0, 0];
+  const n = d.length, mx = d.reduce((s, p) => s + p[0], 0) / n, my = d.reduce((s, p) => s + p[1], 0) / n, sd = Math.sqrt(d.reduce((s, p) => s + (p[0] - mx) ** 2 + (p[1] - my) ** 2, 0) / (2 * n)) || 1;
+  const row = p => [1, (p[0] - mx) / sd, (p[1] - my) / sd], at = p => { const v = row(p); return c[0] + c[1] * v[1] + c[2] * v[2] };
+  if (fit) { // a tilted phone makes far pills smaller: fit the width as a plane, ignoring outliers
+    let w = d.map(() => 1);
+    for (let k = 0; k < 4; k++) {
+      const M = [[0, 0, 0, 0], [0, .05 * n, 0, 0], [0, 0, .05 * n, 0]]; d.forEach((p, i) => { const v = row(p); for (let a = 0; a < 3; a++) { for (let e = 0; e < 3; e++) M[a][e] += w[i] * v[a] * v[e]; M[a][3] += w[i] * v[a] * b[i] } });
+      for (let i = 0; i < 3; i++) { const q = M[i][i] || 1e-9; for (let j = i; j < 4; j++) M[i][j] /= q; for (let e = 0; e < 3; e++) if (e !== i) { const f = M[e][i]; for (let j = i; j < 4; j++) M[e][j] -= f * M[i][j] } }
+      c = M.map(l => l[3]); w = d.map((p, i) => 1 / (1 + ((b[i] - at(p)) / .08) ** 2) ** 2);
+    }
+  }
+  return d.flatMap((p, i) => {
+    const k = Math.exp(b[i] - at(p)), a = p[2] / ma; if (k < (fit ? 1.33 : 1.45) || a < .72 || a > 1.45) return [p];
+    const e = p[3] / k; return [-1, 1].map(s => { const q = [...p]; q[0] -= Math.sin(p[4]) * e * s; q[1] += Math.cos(p[4]) * e * s; q[3] = e; q[5] = Math.min(p[5], SURE - .01); return q });
+  });
 }
 
 // ---------- evidence over several looks: a pill must be seen again and again ----------
@@ -250,6 +275,6 @@ $('sens').onchange = () => { if (mode === 'hold') hold(held.img, $('tag').textCo
 // ---------- start ----------
 new ResizeObserver(fit).observe(stage); sums(); list();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'camera') vid.play().catch(() => { }) });
-const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg';
+const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=3';
 startEngine().then(e => { engine = e; $('cam').disabled = false; $('perf').textContent = '模型就緒'; loop() }, e => { $('perf').textContent = '無法啟動'; $('st').textContent = '無法辨識'; say('這個瀏覽器太舊，跑不動辨識模型。請更新系統或改用新版的 Chrome、Safari。（' + e.message + '）') });
 }
