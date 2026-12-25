@@ -18,7 +18,7 @@ function pillCore() { // self-contained: also runs inside the worker
       e = (await WebAssembly.instantiate(mod, imp)).exports; e._initialize?.();
       const h = new Uint16Array(m.weights), f = new Float32Array(h.length); // half floats -> floats
       for (let i = 0; i < h.length; i++) { const s = h[i] >> 15 ? -1 : 1, x = (h[i] >> 10) & 31, q = h[i] & 1023; f[i] = x ? s * 2 ** (x - 15) * (1 + q / 1024) : s * 2 ** -14 * (q / 1024) }
-      px = e.alloc(1024 * 1024 * 4); out = e.alloc(MAX * 7 * 4); const w = e.alloc(f.length * 4), c = e.alloc(64);
+      px = e.alloc(1400 * 1024 * 4); out = e.alloc(MAX * 7 * 4); const w = e.alloc(f.length * 4), c = e.alloc(64);
       new Float32Array(e.memory.buffer, w, f.length).set(f); new Int32Array(e.memory.buffer, c, 15).set(m.cfg); e.init(w, c);
     },
     run(data, w, h, thr, nms, flip) {

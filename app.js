@@ -8,24 +8,22 @@ const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('pill.'
 // ---------- state ----------
 let mode = 'demo';          // demo | camera | video | hold
 let engine = null, busy = false, stream = null, demo = null, heldFrom = 'demo';
-let side = LIVE;             // long side fed to the model; follows pill size and phone speed
 let hist = [], times = [], ms = 0, wasStable = false, loopId = 0;
-let held = { img: null, zoom: 1, dets: [], odd: [], undo: [], live: 0 };
+let held = { img: null, dets: [], odd: [], undo: [], live: 0 };
 let batches = store.get('batches', []);
 $('goal').value = store.get('goal', ''); $('sens').value = store.get('sens', 50);
 // slider 0..100 -> score threshold; 50 is the value tuned on test photos
 const thr = () => { const s = +$('sens').value / 100; return Math.exp(Math.log(TH) + (0.5 - s) * 2 * 1.1) };
 
-// ---------- geometry: the model sees exactly what the stage shows ----------
-const box = () => [stage.clientWidth, stage.clientHeight];
+// ---------- geometry ----------
+// Everything is measured in stage widths: x runs 0..1, y runs 0..tall(). Pills, tracks and the zoom window share this unit.
+const box = () => [stage.clientWidth, stage.clientHeight], tall = () => stage.clientHeight / Math.max(1, stage.clientWidth);
 function cover(sw, sh) { const [w, h] = box(), k = Math.max(w / sw, h / sh); return [(sw - w / k) / 2, (sh - h / k) / 2, w / k, h / k] }
-function whole(sw, sh) { const [w, h] = box(), k = Math.min(w / sw, h / sh); return [(1 - sw * k / w) / 2, (1 - sh * k / h) / 2, sw * k / w, sh * k / h] } // where an uncropped clip sits, 0..1
-function shotOf(g, W, H) { // the camera fills the stage; a recorded clip is shown whole, so nothing is cut off
-  if (mode !== 'video') return g.drawImage(vid, ...cover(vid.videoWidth, vid.videoHeight), 0, 0, W, H);
-  const [x, y, w, h] = whole(vid.videoWidth, vid.videoHeight); g.fillStyle = '#0f37ab'; g.fillRect(0, 0, W, H); g.drawImage(vid, x * W, y * H, w * W, h * H);
+function whole() { const t = tall(), a = vid.videoWidth / vid.videoHeight || 1, w = Math.min(1, t * a), h = w / a; return [(1 - w) / 2, (t - h) / 2, w, h] } // where an uncropped clip sits
+function source(g) { // draw what the stage shows, in stage units
+  if (mode === 'demo') g.drawImage(pic, 0, 0, 1, tall()); else if (mode === 'hold') g.drawImage(held.img, 0, 0, 1, held.img.height / held.img.width);
+  else if (mode === 'video') g.drawImage(vid, ...whole()); else g.drawImage(vid, ...cover(vid.videoWidth, vid.videoHeight), 0, 0, 1, tall());
 }
-const zoom = () => { if (mode !== 'video' || !vid.videoWidth) return 1; const [w, h] = box(), [, , a, b] = whole(vid.videoWidth, vid.videoHeight); return Math.max(w, h) / Math.max(a * w, b * h) };
-function inputSize(long) { const [w, h] = box(), k = long / Math.max(w, h), r = v => Math.max(96, Math.round(v * k / 32) * 32); return [r(w), r(h)] }
 function fit() { const d = Math.min(3, devicePixelRatio || 1), [w, h] = box(); for (const c of [over]) { c.width = w * d; c.height = h * d } if (mode === 'hold') drawHold(); else if (mode === 'demo') drawDemo(performance.now()) }
 
 // ---------- sources ----------
@@ -37,14 +35,24 @@ function drawDemo(t) {
   const x = (demo.width - sw) * (.5 + .5 * Math.sin(a) * Math.min(1, 26 / Math.max(1, (demo.width - sw) / 2))), y = (demo.height - sh) * (.5 + .5 * Math.cos(a * .8) * Math.min(1, 26 / Math.max(1, (demo.height - sh) / 2)));
   pc.drawImage(demo, x, y, sw, sh, 0, 0, pic.width, pic.height);
 }
-function take(long) { // current frame -> RGBA at model size
-  const [w, h] = inputSize(long); if (grab.width !== w || grab.height !== h) { grab.width = w; grab.height = h }
-  gc.imageSmoothingQuality = 'medium';
-  if (mode === 'demo') gc.drawImage(pic, 0, 0, w, h);
-  else if (mode === 'hold') gc.drawImage(held.img, 0, 0, w, h);
-  else shotOf(gc, w, h);
-  return gc.getImageData(0, 0, w, h);
+function grabRect(v, px) { // window v {x,y,w,h} at px pixels per stage width -> RGBA; sides are multiples of 32 so nothing is stretched
+  const W = Math.max(96, Math.ceil(v.w * px / 32 - .01) * 32), H = Math.max(96, Math.ceil(v.h * px / 32 - .01) * 32), x = v.x + v.w / 2 - W / px / 2, y = v.y + v.h / 2 - H / px / 2;
+  if (grab.width !== W || grab.height !== H) { grab.width = W; grab.height = H }
+  gc.setTransform(1, 0, 0, 1, 0, 0); gc.fillStyle = '#5a6272'; gc.fillRect(0, 0, W, H); gc.imageSmoothingQuality = 'medium'; gc.setTransform(px, 0, 0, px, -x * px, -y * px); source(gc);
+  return { im: gc.getImageData(0, 0, W, H), x, y, w: W / px, h: H / px, px };
 }
+async function look(v, px, cut, flip) { // run the model on a window; pills come back in stage units
+  const g = grabRect(v, px), n = g.im.width * g.im.height, r = await engine.run(g.im.data, g.im.width, g.im.height, cut, flip);
+  if (!flip) { rate = rate ? rate * .8 + n / r.ms * .2 : n / r.ms; ms = ms ? ms * .8 + r.ms * .2 : r.ms }
+  return { ...g, dets: r.dets.map(p => { const q = [...p]; q[0] = g.x + p[0] / px; q[1] = g.y + p[1] / px; q[2] /= px; q[3] /= px; return q }) };
+}
+const stageRect = () => ({ x: 0, y: 0, w: 1, h: tall() });
+const sureness = d => d.reduce((a, p) => a + p[5] ** 3 * (p[2] * p[3]) ** .6, 0); // sure and sizeable wins, so printed letters do not pass for tiny pills
+function windowOn(d) { // tight window around the pills, with room for hand shake
+  const m = median(d.map(p => p[2])) * 3.2, a = i => Math.min(...d.map(p => p[i])) - m, b = i => Math.max(...d.map(p => p[i])) + m, x = Math.max(0, a(0)), y = Math.max(0, a(1));
+  return { x, y, w: Math.min(1, b(0)) - x, h: Math.min(tall(), b(1)) - y };
+}
+const pxFor = (v, d, room) => Math.min(BMID / median(d.map(p => p[3])), Math.sqrt(room / (v.w * v.h))); // pixels per stage width that show pills at the size the model knows best
 
 // ---------- one product at a time: every pill in view must agree on size and colour ----------
 const far = (p, i, c) => Math.hypot(p[i] - c[0], p[i + 1] - c[1], p[i + 2] - c[2]);
@@ -67,28 +75,43 @@ function pair(A, B, max) { // greedy nearest match, in units of pill size
   L.sort((x, y) => x[0] - y[0]); const u = new Set, v = new Set, out = []; for (const [, i, j] of L) if (!u.has(i) && !v.has(j)) { u.add(i); v.add(j); out.push([i, j]) } return out;
 }
 let tracks = []; // stage-relative pills with a running score, colours as last seen
-function follow(c, w, h) { // candidates of this frame -> candidates with steadied scores, same units
-  const S = Math.max(w, h), n = c.map(p => [p[0] / S, p[1] / S, p[2] / S, p[3] / S, p[4], p[5], ...p.slice(6)]), first = pair(tracks, n, 1.1);
+function follow(n, v) { // pills found in window v -> all tracked pills with steadied scores
+  const first = pair(tracks, n, 1.1);
   if (first.length > 2) { const dx = median(first.map(([i, j]) => n[j][0] - tracks[i][0])), dy = median(first.map(([i, j]) => n[j][1] - tracks[i][1])); for (const t of tracks) { t[0] += dx; t[1] += dy } } // hand shake moves everything together
-  const m = first.length > 2 ? pair(tracks, n, .8) : first, used = new Set, A = .3, next = [];
-  const got = new Map(m.map(([i, j]) => (used.add(j), [i, j])));
-  tracks.forEach((t, i) => { if (got.has(i)) { const q = n[got.get(i)]; next.push([q[0], q[1], t[2] * .6 + q[2] * .4, t[3] * .6 + q[3] * .4, q[4], t[5] * (1 - A) + q[5] * A, ...q.slice(6)]) } else if (t[5] * (1 - A) > .12) next.push([...t.slice(0, 5), t[5] * (1 - A), ...t.slice(6)]) });
+  const m = first.length > 2 ? pair(tracks, n, .8) : first, used = new Set, A = .3, next = [], got = new Map(m.map(([i, j]) => (used.add(j), [i, j])));
+  tracks.forEach((t, i) => {
+    if (got.has(i)) { const q = n[got.get(i)]; next.push([q[0], q[1], t[2] * .6 + q[2] * .4, t[3] * .6 + q[3] * .4, q[4], t[5] * (1 - A) + q[5] * A, ...q.slice(6)]) }
+    else { const seen = t[0] > v.x + t[3] && t[1] > v.y + t[3] && t[0] < v.x + v.w - t[3] && t[1] < v.y + v.h - t[3], s = t[5] * (seen ? 1 - A : .97); if (s > .12) next.push([...t.slice(0, 5), s, ...t.slice(6)]) }
+  });
   n.forEach((q, j) => { if (!used.has(j)) next.push([...q.slice(0, 5), q[5] * (tracks.length ? A : 1), ...q.slice(6)]) });
-  tracks = next; return tracks.map(t => [t[0] * S, t[1] * S, t[2] * S, t[3] * S, ...t.slice(4)]);
+  return tracks = next;
 }
 
 // ---------- live loop: always the newest frame, never a queue ----------
+let view = null, rate = 0, turn = 0, best = null, lost = 0; // view: the zoomed window; null while searching for the right zoom
+const room = () => rate ? Math.min(700e3, Math.max(90e3, rate * GOAL)) : 200e3; // pixels this phone can read in GOAL milliseconds
 async function tick(t) {
-  if (mode === 'hold') return;
-  if (mode === 'demo') drawDemo(t);
-  if (engine && !busy && !document.hidden && (mode === 'demo' || vid.readyState >= 2)) {
-    busy = true; const at = mode, t0 = performance.now();
-    try {
-      const im = take(side * zoom()), r = await engine.run(im.data, im.width, im.height, thr() * LOW), fresh = at === mode ? follow(r.dets, im.width, im.height) : [], { keep, odd } = agree(fresh);
-      if (at === mode) { ms = ms ? ms * .85 + r.ms * .15 : r.ms; times.push(performance.now()); while (times.length > 20) times.shift(); show(keep, im.width, im.height, odd); retune(keep) }
-    } catch (e) { say('辨識中斷了：' + e.message) }
-    busy = false; void t0;
-  }
+  if (mode === 'hold') return; if (mode === 'demo') drawDemo(t);
+  if (!engine || busy || document.hidden || (mode !== 'demo' && vid.readyState < 2)) return;
+  busy = true; const at = mode, cut = thr() * LOW;
+  try {
+    const all = stageRect(), most = Math.sqrt(room() / all.h); turn++;
+    if (!view) { // try a few zoom levels on the whole picture, keep the one the model is surest about
+      const step = turn % 3, r = await look(all, Math.min(Math.sqrt(900e3 / all.h), [430, 720, 1060][step]), cut); if (at !== mode) return;
+      const { keep } = agree(r.dets), s = sureness(keep); if (!best || s > best.s * 1.1) best = { s, keep }; show(best.keep, []);
+      if (step === 2) { if (best.keep.length) { tracks = best.keep; view = windowOn(best.keep); lost = 0 } best = null }
+    } else if (turn % 12 === 0) { // now and then glance at the whole picture for pills outside the window
+      const seen = agree(tracks).keep, px = seen.length ? Math.min(most, BMID / median(seen.map(p => p[3]))) : most, r = await look(all, px, cut); if (at !== mode) return;
+      const { keep } = agree(r.dets), sure = keep.filter(p => p[5] > SURE); if (sure.length) { const w = windowOn([...seen, ...sure]), x = Math.min(view.x, w.x), y = Math.min(view.y, w.y); view = { x, y, w: Math.max(view.x + view.w, w.x + w.w) - x, h: Math.max(view.y + view.h, w.y + w.h) - y } }
+    } else {
+      const known = agree(tracks).keep, r = await look(view, known.length ? pxFor(view, known, room()) : most, cut); if (at !== mode) return;
+      const { keep, odd } = agree(follow(r.dets, r)); show(keep, odd);
+      if (keep.length) { lost = 0; const w = windowOn(keep), out = w.x < view.x - .01 || w.y < view.y - .01 || w.x + w.w > view.x + view.w + .01 || w.y + w.h > view.y + view.h + .01; if (out || w.w * w.h < view.w * view.h * .7) view = w } else if (++lost > 4) { view = null; tracks = [] }
+      if (turn % 90 === 0 && keep.length && median(keep.map(p => p[5])) < .5) view = null; // unsure for a while: look for a better zoom
+    }
+    times.push(performance.now()); while (times.length > 20) times.shift();
+    if (times.length > 3) $('perf').textContent = `每張 ${Math.max(1, Math.round(ms))} 毫秒・每秒 ${Math.round((times.length - 1) * 1000 / (times.at(-1) - times[0]))} 次`;
+  } catch (e) { say('辨識中斷了：' + e.message) } finally { busy = false }
 }
 function loop() {
   const id = ++loopId;
@@ -96,20 +119,13 @@ function loop() {
   const next = () => { if ((mode === 'camera' || mode === 'video') && vid.requestVideoFrameCallback && !vid.paused) { let done = false; const go = t => { if (!done) { done = true; step(t) } }; vid.requestVideoFrameCallback(go); setTimeout(() => go(performance.now()), 120) } else requestAnimationFrame(step) };
   next();
 }
-function retune(d) { // small pills get more pixels; a slow phone gets fewer
-  const cap = ms > 0 ? Math.max(288, Math.min(832, side * Math.sqrt(50 / ms))) : LIVE;
-  let want = Math.max(LIVE, side); if (d.length) { const b = median(d.map(p => p[3])); want = Math.max(LIVE, side * Math.min(1.5, BMIN / b)) }
-  want = Math.min(cap, want); if (Math.abs(want - side) / side > .09) side = want;
-}
 const median = a => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1] };
-function show(d, w, h, odd) {
+function show(d, odd) {
   hist.push(d.length); if (hist.length > 14) hist.shift();
   const m = median(hist.slice(-9)), same = hist.slice(-12).filter(x => x === m).length, stable = hist.length >= 10 && same >= 10;
   count(m, stable ? 'ok' : 'wait'); if (stable && !wasStable && mode !== 'demo') navigator.vibrate?.(30); wasStable = stable;
-  const [ex, ey, ew, eh] = mode === 'video' ? whole(vid.videoWidth, vid.videoHeight) : [0, 0, 1, 1], near = d.filter(p => Math.min(p[0] - ex * w, p[1] - ey * h, (ex + ew) * w - p[0], (ey + eh) * h - p[1]) < p[3] * 1.1).length;
-  warn(near && mode !== 'demo' ? '有藥丸太靠近邊緣，請讓全部都在畫面裡' : '');
-  paint(d, w, h, false, odd);
-  if (times.length > 3) $('perf').textContent = `每張 ${Math.max(1, Math.round(ms))} 毫秒・每秒 ${Math.round((times.length - 1) * 1000 / (times.at(-1) - times[0]))} 次`;
+  const [x, y, w, h] = mode === 'video' ? whole() : [0, 0, 1, tall()], near = d.filter(p => Math.min(p[0] - x, p[1] - y, x + w - p[0], y + h - p[1]) < p[3] * 1.1).length;
+  warn(near && mode !== 'demo' ? '有藥丸太靠近邊緣，請讓全部都在畫面裡' : ''); paint(d, false, odd);
 }
 function count(n, s) {
   $('num').textContent = n; $('num').classList.toggle('long', n > 99);
@@ -123,8 +139,8 @@ function warn(t) { const w = $('warn'); w.hidden = !t; if (t && w.textContent !=
 function say(t) { $('msg').hidden = !t; $('msg').textContent = t || '' }
 
 // ---------- drawing ----------
-function paint(d, w, h, numbers, odd = []) {
-  const W = over.width, H = over.height, kx = W / w, ky = H / h, dp = W / Math.max(1, stage.clientWidth); oc.clearRect(0, 0, W, H);
+function paint(d, numbers, odd = []) {
+  const W = over.width, H = over.height, kx = W, ky = W, dp = W / Math.max(1, stage.clientWidth); oc.clearRect(0, 0, W, H);
   oc.textAlign = 'center'; oc.textBaseline = 'middle';
   oc.setLineDash([6 * dp, 5 * dp]); for (const p of odd) { oc.beginPath(); oc.ellipse(p[0] * kx, p[1] * ky, p[2] * kx, p[3] * ky, p[4], 0, 7); oc.lineWidth = 4.5 * dp; oc.strokeStyle = '#0b1f66b0'; oc.stroke(); oc.lineWidth = 2.4 * dp; oc.strokeStyle = '#ffd9d4'; oc.stroke() } oc.setLineDash([]);
   d.forEach((p, i) => {
@@ -142,45 +158,42 @@ function order(d) { // reading order in rows, so numbers are easy to follow
   for (const p of s) { if (r.length && p[1] - r[0][1] > rh) { rows.push(r); r = [] } r.push(p) } rows.push(r);
   return rows.flatMap((q, i) => q.sort((a, b) => i % 2 ? b[0] - a[0] : a[0] - b[0]));
 }
-function flat(f) { const [w, h] = box(); return order(f.map(p => [p[0], p[1] * h / w, ...p.slice(2)])).map(p => [p[0], p[1] * w / h, ...p.slice(2)]) } // same, for stage-relative coordinates
 
 // ---------- hold: freeze, recount at higher detail, correct by tapping ----------
-async function careful() { // several looks at the frozen picture, sizes and mirror image, then one merged answer
-  const looks = [], unit = (p, w, h) => { const q = [...p]; q[0] /= w; q[1] /= h; q[2] /= w; q[3] /= w; return q };
-  const look = async (long, flip) => { const im = take(long * held.zoom), [w, h] = [im.width, im.height], d = (await engine.run(im.data, w, h, CAND, flip)).dets; looks.push(d.map(p => unit(p, w, h))); return [d, w] };
-  let [d] = await look(STILL.at(-1), false); const sure = d.filter(p => p[5] > .4), b = sure.length ? median(sure.map(p => p[3])) : BMIN;
-  if (b < BMIN) { const L = Math.min(960, STILL.at(-1) * BMIN * 1.15 / b); looks.length = 0; await look(L, false); await look(L, true); await look(L * .86, false) }
-  else { await look(STILL.at(-1), true); for (const L of STILL.slice(0, -1)) { await look(L, false); await look(L, true) } }
-  const [w, h] = box(), k = h / w; looks.forEach(l => l.forEach(p => p[1] *= k)); // same unit both ways while matching
-  const r = agree(merge(looks)); r.keep.forEach(p => p[1] /= k); r.odd.forEach(p => p[1] /= k); return r;
+async function careful() { // find the right zoom, then read the pills several times there and merge
+  const all = { x: 0, y: 0, w: 1, h: held.img.height / held.img.width }; let top = null;
+  for (const px of [430, 720, 1060, 1500]) { const { keep } = agree((await look(all, Math.min(px, Math.sqrt(MAXPX / all.h)), CAND)).dets), s = sureness(keep); if (!top || s > top.s * 1.1) top = { s, keep } }
+  if (!top.keep.length) return { keep: [], odd: [] };
+  let r = top; for (const [n, zoom] of [[1, 1], [ZOOMS.length, 0]]) { const v = windowOn(r.keep), px = pxFor(v, r.keep, MAXPX), L = []; for (const z of n === 1 ? [zoom] : ZOOMS) for (const flip of n === 1 ? [false] : [false, true]) L.push((await look(v, Math.min(px * z, Math.sqrt(MAXPX / (v.w * v.h))), CAND, flip)).dets); const q = agree(merge(L)); if (q.keep.length) r = q }
+  return { keep: r.keep, odd: r.odd ?? [] };
 }
 function merge(L) { // the same pill in several looks: scores average, a look that missed it counts as zero
   const G = []; for (const d of L) { const used = new Set; for (const q of [...d].sort((a, b) => b[5] - a[5])) { let j = -1, m = .7; G.forEach((g, i) => { if (!used.has(i) && Math.abs(g[0][0] - q[0]) < g[0][2] + q[2]) { const e = Math.max(apart(q, g[0]), apart(g[0], q)); if (e < m) { m = e; j = i } } }); if (j < 0) { G.push([q, q[5], q[5]]); used.add(G.length - 1) } else { const g = G[j]; used.add(j); g[1] += q[5]; if (q[5] > g[2]) { g[0] = q; g[2] = q[5] } } } }
   const out = []; for (const p of G.map(([q, s]) => { const p = [...q]; p[5] = s / L.length; return p }).sort((a, b) => b[5] - a[5])) if (!out.some(q => Math.max(apart(p, q), apart(q, p)) < .6)) out.push(p); return out;
 }
-async function hold(img, label, zoom = 1) {
-  if (!engine) return; const from = mode; held = { img, zoom, dets: [], odd: [], undo: [], live: from === 'hold' || !hist.length ? null : median(hist.slice(-9)) };
+async function hold(img, label) {
+  if (!engine) return; const from = mode; held = { img, dets: [], odd: [], undo: [], live: from === 'hold' || !hist.length ? null : median(hist.slice(-9)) };
   if (from !== 'hold') heldFrom = from; mode = 'hold'; loopId++; vid.pause();
   pic.width = img.width; pic.height = img.height; pc.drawImage(img, 0, 0); vid.hidden = true; pic.hidden = false; oc.clearRect(0, 0, over.width, over.height);
   $('tag').textContent = label; $('tag').classList.remove('live'); $('torch').hidden = true; warn(''); say(''); panel();
   while (busy) await new Promise(r => setTimeout(r, 8));
-  busy = true; try { const r = await careful(); held.dets = flat(r.keep); held.odd = r.odd } catch (e) { say('辨識中斷了：' + e.message) } busy = false; if (mode !== 'hold') return;
+  busy = true; try { const r = await careful(); held.dets = order(r.keep); held.odd = r.odd } catch (e) { say('辨識中斷了：' + e.message) } busy = false; if (mode !== 'hold') return;
   const n = held.dets.length; if (held.odd.length) warn(`有 ${held.odd.length} 個大小不同的沒算進去（虛線），點一下可以加入`); else if (held.live != null && held.live !== n) warn(`即時看到 ${held.live} 顆，定格算出 ${n} 顆，請仔細核對`);
   drawHold();
 }
-function drawHold() { const [w, h] = box(), px = p => [p[0] * w, p[1] * h, p[2] * w, p[3] * w, p[4], p[5]]; paint(held.dets.map(px), w, h, true, held.odd.map(px)); count(held.dets.length, 'hold'); $('undo').disabled = !held.undo.length }
+function drawHold() { paint(held.dets, true, held.odd); count(held.dets.length, 'hold'); $('undo').disabled = !held.undo.length }
 function snap() { // copy what the stage shows now
   const [w, h] = box(), c = document.createElement('canvas'); let k;
   if (mode === 'demo') { k = Math.min(1, 1280 / Math.max(pic.width, pic.height)); c.width = pic.width * k; c.height = pic.height * k; c.getContext('2d').drawImage(pic, 0, 0, c.width, c.height); return c }
-  const s = cover(vid.videoWidth, vid.videoHeight), W = mode === 'video' ? Math.max(vid.videoWidth, vid.videoHeight * w / h) : s[2]; k = Math.min(1280 / Math.max(W, W * h / w), 1); c.width = W * k; c.height = c.width * h / w; shotOf(c.getContext('2d'), c.width, c.height); return c;
+  const s = cover(vid.videoWidth, vid.videoHeight), W = mode === 'video' ? vid.videoWidth / whole()[2] : s[2]; k = Math.min(2000 / Math.max(W, W * h / w), 1); c.width = W * k; c.height = c.width * h / w; const g = c.getContext('2d'); g.fillStyle = '#0f37ab'; g.fillRect(0, 0, c.width, c.height); g.setTransform(c.width, 0, 0, c.width, 0, 0); source(g); return c;
 }
 over.addEventListener('click', e => {
-  if (mode !== 'hold') return; const r = over.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, [w, h] = box();
+  if (mode !== 'hold') return; const r = over.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.width, tip = 14 / r.width;
   held.undo.push([held.dets, held.odd]); let best = -1, bd = 1;
-  const all = [...held.dets, ...held.odd]; all.forEach((p, i) => { const dx = x - p[0] * w, dy = y - p[1] * h, c = Math.cos(p[4]), s = Math.sin(p[4]), a = Math.max(14, p[2] * w), b = Math.max(14, p[3] * w), q = Math.hypot((dx * c + dy * s) / a, (-dx * s + dy * c) / b); if (q < bd) { bd = q; best = i } });
-  if (best >= held.dets.length) { held.dets = flat([...held.dets, [...all[best].slice(0, 5), 1]]); held.odd = held.odd.filter(p => p !== all[best]) }
+  const all = [...held.dets, ...held.odd]; all.forEach((p, i) => { const dx = x - p[0], dy = y - p[1], c = Math.cos(p[4]), s = Math.sin(p[4]), a = Math.max(tip, p[2]), b = Math.max(tip, p[3]), q = Math.hypot((dx * c + dy * s) / a, (-dx * s + dy * c) / b); if (q < bd) { bd = q; best = i } });
+  if (best >= held.dets.length) { held.dets = order([...held.dets, [...all[best].slice(0, 5), 1]]); held.odd = held.odd.filter(p => p !== all[best]) }
   else if (best >= 0) held.dets = held.dets.filter((_, i) => i !== best);
-  else { const m = held.dets.length ? Math.sqrt(median(held.dets.map(p => p[2])) * median(held.dets.map(p => p[3]))) : .035; held.dets = flat([...held.dets, [x / w, y / h, m, m, 0, 1]]) }
+  else { const m = held.dets.length ? Math.sqrt(median(held.dets.map(p => p[2])) * median(held.dets.map(p => p[3]))) : .035; held.dets = order([...held.dets, [x, y, m, m, 0, 1]]) }
   warn(''); drawHold();
 });
 
@@ -190,27 +203,27 @@ async function openCam() {
   const no = self === top ? '相機沒有開啟。請在瀏覽器裡允許這個網站使用相機，再按一次；或按「錄影或選影片」，錄好後會邊播邊數。' : '這裡沒辦法直接開鏡頭。請用手機的 Safari 或 Chrome 打開這一頁並允許相機；或按「錄影或選影片」，錄好後會邊播邊數。';
   if (!md?.getUserMedia) return say(no);
   try {
-    stream = await md.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
+    stream = await md.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } } });
     vid.removeAttribute('src'); vid.srcObject = stream; vid.loop = false; await vid.play(); live('camera', '鏡頭即時計數');
     const tr = stream.getVideoTracks()[0], cap = tr.getCapabilities?.() ?? {}; if (cap.focusMode?.includes('continuous')) tr.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => { });
     $('torch').hidden = !cap.torch; tr.onended = () => mode === 'camera' && closeCam();
   } catch (e) { stream?.getTracks().forEach(t => t.stop()); stream = null; say(e.name === 'NotFoundError' ? '找不到相機。可以改用照片或影片來數。' : no) }
 }
-function live(m, label) { mode = m; hist = []; times = []; tracks = []; wasStable = false; pic.hidden = m !== 'demo'; vid.hidden = m === 'demo'; vid.style.objectFit = m === 'video' ? 'contain' : 'cover'; $('tag').textContent = label; $('tag').classList.toggle('live', m === 'camera'); warn(''); count(0, 'wait'); panel(); loop() }
+function live(m, label) { mode = m; hist = []; times = []; tracks = []; view = null; best = null; wasStable = false; pic.hidden = m !== 'demo'; vid.hidden = m === 'demo'; vid.style.objectFit = m === 'video' ? 'contain' : 'cover'; $('tag').textContent = label; $('tag').classList.toggle('live', m === 'camera'); warn(''); count(0, 'wait'); panel(); loop() }
 function closeCam() { stream?.getTracks().forEach(t => t.stop()); stream = null; vid.pause(); vid.srcObject = null; $('torch').hidden = true; $('torch').setAttribute('aria-pressed', 'false'); live('demo', '示範畫面') }
 function panel() {
   const h = mode === 'hold', run = mode === 'camera' || mode === 'video'; $('mLive').hidden = h; $('mHold').hidden = !h; $('cam').hidden = run; $('hold').hidden = !run; $('stop').hidden = !run; $('stop').textContent = mode === 'video' ? '關閉影片' : '關閉鏡頭'; $('lp').hidden = $('lv').hidden = run;
   const again = stream ? '繼續用鏡頭數' : heldFrom === 'video' ? '繼續播影片' : '重新開始'; $('again').textContent = again;
 }
 $('cam').onclick = openCam; $('stop').onclick = closeCam;
-$('hold').onclick = () => vid.readyState >= 2 && hold(snap(), '定格', zoom());
+$('hold').onclick = () => vid.readyState >= 2 && hold(snap(), '定格');
 $('again').onclick = () => { say(''); if (stream) { vid.play(); live('camera', '鏡頭即時計數'); const c = stream.getVideoTracks()[0].getCapabilities?.() ?? {}; $('torch').hidden = !c.torch } else if (heldFrom === 'video' && vid.src) { vid.play(); live('video', '影片即時計數') } else live('demo', '示範畫面') };
 $('torch').onclick = async () => { const on = $('torch').getAttribute('aria-pressed') !== 'true'; try { await stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: on }] }); $('torch').setAttribute('aria-pressed', on) } catch { $('torch').hidden = true } };
 $('fp').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return; say('');
   try {
-    const b = await createImageBitmap(f, { imageOrientation: 'from-image' }), [w, h] = box(), k = Math.min(1, 1600 / Math.max(b.width, b.height)), iw = b.width * k, ih = b.height * k, s = Math.max(iw / w, ih / h), c = document.createElement('canvas');
-    c.width = Math.round(w * s); c.height = Math.round(h * s); const g = c.getContext('2d'); g.fillStyle = '#0f37ab'; g.fillRect(0, 0, c.width, c.height); g.drawImage(b, (c.width - iw) / 2, (c.height - ih) / 2, iw, ih); hist = []; hold(c, '照片', Math.max(c.width, c.height) / Math.max(iw, ih));
+    const b = await createImageBitmap(f, { imageOrientation: 'from-image' }), [w, h] = box(), k = Math.min(1, 2200 / Math.max(b.width, b.height)), iw = b.width * k, ih = b.height * k, s = Math.max(iw / w, ih / h), c = document.createElement('canvas');
+    c.width = Math.round(w * s); c.height = Math.round(h * s); const g = c.getContext('2d'); g.fillStyle = '#0f37ab'; g.fillRect(0, 0, c.width, c.height); g.drawImage(b, (c.width - iw) / 2, (c.height - ih) / 2, iw, ih); hist = []; hold(c, '照片');
   } catch { say('這張照片打不開，請換一張 JPG 或 PNG。') }
 };
 $('fv').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; say(''); if (vid.src) URL.revokeObjectURL(vid.src); vid.srcObject = null; vid.src = URL.createObjectURL(f); vid.loop = true; vid.onerror = () => { if (vid.src && mode === 'video') { say('這段影片打不開，請換一段 MP4。'); closeCam() } }; live('video', '影片即時計數'); try { await vid.play() } catch { say('影片沒有自動播放，請再選一次。') } };
@@ -232,7 +245,7 @@ function list() {
 }
 $('goal').oninput = () => { store.set('goal', $('goal').value); if (mode === 'hold') drawHold() };
 $('sens').oninput = () => store.set('sens', $('sens').value);
-$('sens').onchange = () => { if (mode === 'hold') hold(held.img, $('tag').textContent, held.zoom) };
+$('sens').onchange = () => { if (mode === 'hold') hold(held.img, $('tag').textContent) };
 
 // ---------- start ----------
 new ResizeObserver(fit).observe(stage); sums(); list();
