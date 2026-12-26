@@ -47,7 +47,7 @@ async function look(v, px, cut, flip) { // run the model on a window; pills come
   return { ...g, dets: r.dets.map(p => { const q = [...p]; q[0] = g.x + p[0] / px; q[1] = g.y + p[1] / px; q[2] /= px; q[3] /= px; return q }) };
 }
 const stageRect = () => ({ x: 0, y: 0, w: 1, h: tall() });
-const sureness = d => d.reduce((a, p) => a + p[5] ** 3 * (p[2] * p[3]) ** .6, 0); // sure and sizeable wins, so printed letters do not pass for tiny pills
+const sureness = d => d.reduce((a, p) => a + p[5] ** 6 * (p[2] * p[3]) ** .6, 0); // sure and sizeable wins, so printed letters do not pass for tiny pills
 function windowOn(d) { // tight window around the pills, with room for hand shake
   const m = median(d.map(p => p[2])) * 3.2, a = i => Math.min(...d.map(p => p[i])) - m, b = i => Math.max(...d.map(p => p[i])) + m, x = Math.max(0, a(0)), y = Math.max(0, a(1));
   return { x, y, w: Math.min(1, b(0)) - x, h: Math.min(tall(), b(1)) - y };
@@ -55,19 +55,24 @@ function windowOn(d) { // tight window around the pills, with room for hand shak
 const pxFor = (v, d, room) => Math.min(BMID / median(d.map(p => p[3])), Math.sqrt(room / (v.w * v.h))); // pixels per stage width that show pills at the size the model knows best
 
 // ---------- one product at a time: every pill in view must agree on size and colour ----------
+const heavy = l => { let h = 0; for (const v of l) h += v[1] / 2; for (const v of l.sort((a, b) => a[0] - b[0])) if ((h -= v[1]) <= 0) return v[0]; return l[l.length - 1][0] }; // weighted median
 function agree(c) { // c: candidates down to thr*LOW -> { keep, odd }
-  const t = thr(), T = Math.max(SURE, t), sure = c.filter(p => p[5] >= T), area = p => p[2] * p[3];
-  if (sure.length < 3) return { keep: c.filter(p => p[5] >= t), odd: [] };
-  const m = median(sure.map(area)), mid = l => [0, 1, 2].map(k => median(l.map(v => v[k])));
+  const t = thr(), T = Math.max(SURE, t), all = c.filter(p => p[5] >= T), area = p => p[2] * p[3];
+  if (all.length < 3) return { keep: c.filter(p => p[5] >= t), odd: [] };
+  // what is being counted is what the model is surest of, not what there is most of: a sheet of bubble wrap has hundreds of half-believed blobs
+  const m = heavy(all.map(p => [area(p), p[5] ** 6])), near0 = all.filter(p => area(p) / m > FIT[0] && area(p) / m < FIT[1]), sure = near0.length < 3 ? all : near0, mid = l => [0, 1, 2].map(k => median(l.map(v => v[k])));
   // two-tone capsules: learn the colour of each half; a half-hidden one lies anywhere on the line between the two
   const halves = sure.map(p => [p.slice(12, 15), p.slice(15, 18)]), gap = ([a, b]) => a.map((v, k) => v - b[k]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], ref = halves.map(gap).sort((a, b) => dot(b, b) - dot(a, a))[halves.length >> 2];
   const turned = halves.map(h => dot(gap(h), ref) < 0 ? [h[1], h[0]] : h), c1 = mid(turned.map(h => h[0])), c2 = mid(turned.map(h => h[1])), axis = gap([c1, c2]), long = dot(axis, axis);
   const near1 = v => { const t = long > 900 ? Math.min(1, Math.max(0, dot(gap([v, c2]), axis) / long)) : .5; return Math.hypot(...v.map((x, k) => x - c2[k] - t * axis[k])) }, off = p => near1(p.slice(6, 9));
+  // shade darkens a pill but keeps its tone: compare colours after evening out brightness, so print and other objects stand out and shaded pills do not
+  const tone = v => { let m = 1e9; for (const t of long > 900 ? [0, .25, .5, .75, 1] : [.5]) { const c = c2.map((x, k) => x + t * axis[k]), s = Math.min(1.5, Math.max(.5, dot(v, c) / (dot(c, c) + 1))); m = Math.min(m, Math.hypot(...v.map((x, k) => x / s - c[k]))) } return m };
   const spread = median(sure.map(off)), tol = Math.max(45, 4 * spread), keep = [], odd = [];
   // background: only what surrounds a pill and does not look like one (in a tight block the surroundings are other pills)
   const rings = sure.map(p => p.slice(9, 12)).filter(v => near1(v) > tol), back = rings.length >= 3 ? mid(rings) : null, far = p => back ? Math.hypot(p[6] - back[0], p[7] - back[1], p[8] - back[2]) : 1e9;
   for (const p of c) {
     const q = area(p) / m, fit = q > FIT[0] && q < FIT[1], near = q > NEAR[0] && q < NEAR[1], d = off(p), same = d < tol && d < far(p);
+    if (tone(p.slice(6, 9)) > Math.max(50, 5 * spread)) { if (p[5] >= T && q > .3) odd.push(p); continue }
     if (fit && p[5] >= T || (near || fit && same) && p[5] >= t || near && same && p[5] >= t * LOW) keep.push(p); else if (!fit && q > .3 && p[5] >= T) odd.push(p); // far smaller marks are print, not pills
   }
   // pills lie flat, so two centres are never closer than about 1.6 half widths: anything much closer is the same pill twice, or one lying on another
@@ -207,7 +212,7 @@ async function hold(img, label, src = null) {
   $('tag').textContent = label; $('tag').classList.remove('live'); $('torch').hidden = true; warn(''); say(''); panel();
   while (busy) await new Promise(r => setTimeout(r, 8));
   busy = true; try { const r = await careful(); held.dets = order(r.keep); held.odd = r.odd; held.auto = { dets: held.dets, odd: held.odd }; $('fix').disabled = false } catch (e) { say('辨識中斷了：' + e.message) } busy = false; if (mode !== 'hold') return;
-  const n = held.dets.length; if (held.odd.length) warn(`有 ${held.odd.length} 個沒算進去（虛線：大小不同或疑似重疊），點一下可以加入`); else if (held.live != null && held.live !== n) warn(`即時看到 ${held.live} 顆，定格算出 ${n} 顆，請仔細核對`);
+  const n = held.dets.length; if (held.odd.length) warn(`有 ${held.odd.length} 個沒算進去（虛線：大小、顏色不同或疑似重疊），點一下可以加入`); else if (held.live != null && held.live !== n) warn(`即時看到 ${held.live} 顆，定格算出 ${n} 顆，請仔細核對`);
   drawHold();
 }
 function drawHold() { paint(held.dets, true, held.odd); count(total(), 'hold') }
@@ -329,6 +334,6 @@ addEventListener('online', flush);
 // ---------- start ----------
 new ResizeObserver(fit).observe(stage); sums(); list();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'camera') vid.play().catch(() => { }) });
-const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=7';
+const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=8';
 flush(); startEngine().then(e => { engine = e; $('cam').disabled = false; $('perf').textContent = '模型就緒'; loop() }, e => { $('perf').textContent = '無法啟動'; $('st').textContent = '無法辨識'; say('這個瀏覽器太舊，跑不動辨識模型。請更新系統或改用新版的 Chrome、Safari。（' + e.message + '）') });
 }
