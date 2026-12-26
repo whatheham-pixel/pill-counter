@@ -70,9 +70,18 @@ function agree(c) { // c: candidates down to thr*LOW -> { keep, odd }
   const spread = median(sure.map(off)), tol = Math.max(45, 4 * spread), keep = [], odd = [];
   // background: only what surrounds a pill and does not look like one (in a tight block the surroundings are other pills)
   const rings = sure.map(p => p.slice(9, 12)).filter(v => near1(v) > tol), back = rings.length >= 3 ? mid(rings) : null, far = p => back ? Math.hypot(p[6] - back[0], p[7] - back[1], p[8] - back[2]) : 1e9;
+  // glare adds white to a pill and to the table around it alike, so a washed-out pill can be told from print
+  const around = back ?? mid(sure.map(p => p.slice(9, 12))), half = c2.map((x, k) => x + axis[k] / 2), lit = p => {
+    const V = [p.slice(12, 15), p.slice(15, 18)]; for (const A of long > 900 ? [[c1, c2], [c2, c1]] : [[half, half]]) for (let g = .1; g < .81; g += .1) {
+      const w = A.map(v => v.map(x => x * (1 - g))), d = V.map(v => v.map(x => x - 255 * g)), s = Math.min(1.3, Math.max(.8, (dot(d[0], w[0]) + dot(d[1], w[1])) / (dot(w[0], w[0]) + dot(w[1], w[1]) + 1))), miss = (v, c) => Math.hypot(...v.map((x, k) => x - s * c[k]));
+      if (Math.hypot(miss(d[0], w[0]), miss(d[1], w[1])) < 42 && miss(p.slice(9, 12).map(x => x - 255 * g), around.map(x => x * (1 - g))) < 45) return true;
+    } return false };
+  // one product has one shape: a round print is no capsule. A round tablet may stand on its edge, and two capsules read as one fat one are parted below
+  const la = p => Math.log(p[2] / p[3]), usual = heavy(sure.map(p => [la(p), p[5] ** 6])), len = median(sure.map(p => p[2])), wid = median(sure.map(p => p[3]));
+  const bent = p => Math.abs(la(p) - usual) > .45 && !(usual < .26 && Math.abs(Math.log(p[2] / len)) < .2) && !(p[3] > wid * 1.4 && p[2] > len * .85);
   for (const p of c) {
     const q = area(p) / m, fit = q > FIT[0] && q < FIT[1], near = q > NEAR[0] && q < NEAR[1], d = off(p), same = d < tol && d < far(p);
-    if (tone(p.slice(6, 9)) > Math.max(50, 5 * spread)) { if (p[5] >= T && q > .3) odd.push(p); continue }
+    if (bent(p) || tone(p.slice(6, 9)) > Math.max(50, 5 * spread) * (p[5] > .85 ? 1.7 : 1) && !(p[5] >= T && lit(p))) { if (p[5] >= T && q > .3) odd.push(p); continue }
     if (fit && p[5] >= T || (near || fit && same) && p[5] >= t || near && same && p[5] >= t * LOW) keep.push(p); else if (!fit && q > .3 && p[5] >= T) odd.push(p); // far smaller marks are print, not pills
   }
   // pills lie flat, so two centres are never closer than about 1.6 half widths: anything much closer is the same pill twice, or one lying on another
@@ -334,6 +343,6 @@ addEventListener('online', flush);
 // ---------- start ----------
 new ResizeObserver(fit).observe(stage); sums(); list();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'camera') vid.play().catch(() => { }) });
-const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=8';
+const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=9';
 flush(); startEngine().then(e => { engine = e; $('cam').disabled = false; $('perf').textContent = '模型就緒'; loop() }, e => { $('perf').textContent = '無法啟動'; $('st').textContent = '無法辨識'; say('這個瀏覽器太舊，跑不動辨識模型。請更新系統或改用新版的 Chrome、Safari。（' + e.message + '）') });
 }
