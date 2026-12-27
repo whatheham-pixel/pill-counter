@@ -235,7 +235,7 @@ over.addEventListener('click', e => {
   held.tapped = true; held.right = null; let best = -1, bd = 1;
   const all = [...held.dets, ...held.odd]; all.forEach((p, i) => { const dx = x - p[0], dy = y - p[1], c = Math.cos(p[4]), s = Math.sin(p[4]), a = Math.max(tip, p[2]), b = Math.max(tip, p[3]), q = Math.hypot((dx * c + dy * s) / a, (-dx * s + dy * c) / b); if (q < bd) { bd = q; best = i } });
   if (best >= held.dets.length) { held.dets = order([...held.dets, [...all[best].slice(0, 5), 1]]); held.odd = held.odd.filter(p => p !== all[best]) }
-  else if (best >= 0) { const p = held.dets[best]; held.dets = held.dets.filter(q => q !== p); if (!p[6]) held.odd = [...held.odd, p] }
+  else if (best >= 0) { const p = held.dets[best]; held.dets = held.dets.filter(q => q !== p); if (p.length !== 7) held.odd = [...held.odd, p] } // a pill added by hand (7 values) just goes away again; a found one stays as a dashed ring
   else { const m = held.dets.length ? Math.sqrt(median(held.dets.map(p => p[2])) * median(held.dets.map(p => p[3]))) : .035; held.dets = order([...held.dets, [x, y, m, m, 0, 1, 1]]) }
   warn(''); drawHold();
 });
@@ -343,6 +343,6 @@ addEventListener('online', flush);
 // ---------- start ----------
 new ResizeObserver(fit).observe(stage); sums(); list();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'camera') vid.play().catch(() => { }) });
-const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=9';
+const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=10';
 flush(); startEngine().then(e => { engine = e; $('cam').disabled = false; $('perf').textContent = '模型就緒'; loop() }, e => { $('perf').textContent = '無法啟動'; $('st').textContent = '無法辨識'; say('這個瀏覽器太舊，跑不動辨識模型。請更新系統或改用新版的 Chrome、Safari。（' + e.message + '）') });
 }
