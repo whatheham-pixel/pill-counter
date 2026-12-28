@@ -16,7 +16,7 @@ for (const [a, b] of [
   ['這是原型，數量請務必再由人核對一次', '數量請務必再由人核對一次'],
   ['</style>\n</head>', `@font-face{font-family:Rubik;font-weight:500 600;src:url(data:font/woff2;base64,${b64('../assets/rubik.woff2')}) format('woff2')}\n:root{--bot:0px}.in{padding-bottom:calc(40px + var(--bot))}*{-webkit-tap-highlight-color:transparent}.top,.b,.tag,.cap,.how,.care,label,button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}\n</style>\n</head>`],
 ]) html = swap(html, a, b);
-html = html.replace(/<link [^>]*>\n/g, '').replace(/<meta name="(robots|apple-mobile-web-app-title|description)"[^>]*>\n/g, '');
+html = html.replace(' target="_blank" rel="noopener"', '').replace(/<link [^>]*>\n/g, '').replace(/<meta name="(robots|apple-mobile-web-app-title|description)"[^>]*>\n/g, '');
 
 const bridge = `{
   // what the phone shell and the page tell each other
@@ -36,7 +36,7 @@ const bridge = `{
 }`;
 const code = [bridge, read('engine.js'), read('model.js'), app].map(s => `<script>\n${s.replace(/<\/script/gi, '<\\/script')}\n</script>`).join('\n');
 html = html.replace(/<script src="engine\.js[^]*<\/script>\n(?=<\/body>)/, () => code + '\n');
-if (/<script src|href="https?:|src="https?:|demo\.jpg/.test(html)) throw new Error('something still loads from outside');
+if (/<script src|<link|src="https?:|demo\.jpg/.test(html)) throw new Error('something still loads from outside');
 mkdirSync(at('../web'), { recursive: true });
 writeFileSync(at('../web/page.ts'), '// made by scripts/web.mjs\nexport default ' + JSON.stringify(html) + ';\n');
 console.log('page packed:', Math.round(html.length / 1024), 'KB');

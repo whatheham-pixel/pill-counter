@@ -40,7 +40,7 @@ function Counter() {
       <WebView<{}>
         key={round} ref={web} style={styles.web} source={{ html, baseUrl: HOME }} originWhitelist={['*']}
         onMessage={heard} onLoadEnd={() => SplashScreen.hideAsync()} onContentProcessDidTerminate={again} onRenderProcessGone={again}
-        onShouldStartLoadWithRequest={({ url }) => { if (url.startsWith(HOME) || /^(about|data|blob):/.test(url)) return true; Linking.openURL(url); return false; }}
+        onShouldStartLoadWithRequest={({ url }) => { if (url.split('#')[0] === HOME || /^(about|data|blob):/.test(url)) return true; Linking.openURL(url); return false; }}
         mediaCapturePermissionGrantType="grant" allowsInlineMediaPlayback mediaPlaybackRequiresUserAction={false}
         domStorageEnabled setSupportMultipleWindows={false} textZoom={100} overScrollMode="never" bounces={Platform.OS === 'ios'}
         contentInsetAdjustmentBehavior="never" webviewDebuggingEnabled={__DEV__}

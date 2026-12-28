@@ -1,6 +1,6 @@
 # Opens the app on the emulator and uses it like a person: demo picture, camera, freeze, report form with keyboard, back button.
 import subprocess,time,re,os
-O=os.path.join(os.environ['GITHUB_WORKSPACE'],'out');os.makedirs(O,exist_ok=True);P='com.whatheham.pillcounter';log=open(O+'/android.txt','w')
+O=os.path.join(os.environ['GITHUB_WORKSPACE'],'out');os.makedirs(O,exist_ok=True);P='com.asaburu.pillcounter';log=open(O+'/android.txt','w')
 def say(*a):print(*a,flush=True);print(*a,file=log,flush=True)
 def adb(*a,t=90):return subprocess.run(['adb',*a],capture_output=True,timeout=t).stdout
 def shot(n):open(f'{O}/{n}.png','wb').write(adb('exec-out','screencap','-p'))

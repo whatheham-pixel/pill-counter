@@ -8,7 +8,7 @@
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#1748d4",
     "ios": {
-      "bundleIdentifier": "com.whatheham.pillcounter",
+      "bundleIdentifier": "com.asaburu.pillcounter",
       "supportsTablet": false,
       "infoPlist": {
         "CFBundleDevelopmentRegion": "zh_TW",
@@ -18,7 +18,7 @@
       }
     },
     "android": {
-      "package": "com.whatheham.pillcounter",
+      "package": "com.asaburu.pillcounter",
       "permissions": [
         "android.permission.CAMERA"
       ],
