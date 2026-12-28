@@ -15,3 +15,7 @@
 測試（顆數完全正確的比例）：44 張公開照片 93%；用真實藥丸去背照組成的托盤 75 盤 96%；電腦繪製的雙色膠囊盤，並排、密排、散放共 150 盤，99%；旁邊有氣泡紙的托盤 60 盤 92%。不處理上下重疊，請平鋪。
 
 訓練圖大多由電腦繪製，另含少量 [icarusicarus/PillCounter](https://github.com/icarusicarus/PillCounter) 的實拍照片（MIT 授權，Copyright (c) 2021 Icarus）。
+
+## 手機 App
+
+`mobile/` 是 iPhone／Android 版的外殼（Expo）。`mobile/scripts/web.mjs` 會把這個網頁、模型和字型整包裝進 App，沒有網路也能數。
