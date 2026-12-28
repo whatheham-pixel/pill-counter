@@ -1,0 +1,22 @@
+# Builds the iPhone app and opens it on a simulator. Pictures go to the branch app-test-ios.
+name: ios
+on:
+  push: { branches: [app], paths: ['mobile/test/ios.sh', '.github/workflows/ios.yml'] }
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: app-ios, cancel-in-progress: true }
+defaults: { run: { working-directory: mobile } }
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - run: npm ci
+      - run: npx expo prebuild -p ios --no-install
+      - run: cd ios && pod install
+      - run: bash test/ios.sh
+      - if: always()
+        run: bash test/publish.sh ios
