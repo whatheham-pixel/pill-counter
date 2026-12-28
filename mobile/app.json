@@ -3,7 +3,7 @@
     "name": "數藥仔",
     "slug": "pill-counter",
     "version": "1.0.0",
-    "orientation": "default",
+    "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#1748d4",

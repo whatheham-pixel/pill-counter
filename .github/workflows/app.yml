@@ -3,7 +3,7 @@ name: app
 on:
   push: { branches: [app], paths: ['mobile/**', '*.js', '*.html', '.github/workflows/app.yml'] }
 permissions: { contents: write }
-concurrency: { group: app, cancel-in-progress: true }
+concurrency: { group: app-android, cancel-in-progress: true }
 defaults: { run: { working-directory: mobile } }
 jobs:
   android:
@@ -36,16 +36,3 @@ jobs:
       - run: cd android && ./gradlew --no-daemon assembleRelease -PreactNativeArchitectures=arm64-v8a && cp app/build/outputs/apk/release/app-release.apk ../../out/phone.apk && ls -la ../../out
       - if: always()
         run: bash test/publish.sh android
-  ios:
-    runs-on: macos-latest
-    timeout-minutes: 75
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: npm, cache-dependency-path: mobile/package-lock.json }
-      - run: npm ci
-      - run: npx expo prebuild -p ios --no-install
-      - run: cd ios && pod install
-      - run: bash test/ios.sh
-      - if: always()
-        run: bash test/publish.sh ios

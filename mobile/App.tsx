@@ -3,7 +3,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { AppState, BackHandler, Linking, Platform, StyleSheet, useColorScheme, View } from 'react-native';
+import { AppState, BackHandler, Keyboard, Linking, Platform, StyleSheet, useColorScheme, View } from 'react-native';
 import { initialWindowMetrics, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import page from './web/page';
@@ -14,16 +14,17 @@ SplashScreen.preventAutoHideAsync();
 
 function Counter() {
   const web = useRef<WebView<{}>>(null), inset = useSafeAreaInsets(), dark = useColorScheme() === 'dark';
-  const [round, setRound] = useState(0);
+  const [round, setRound] = useState(0), [keys, setKeys] = useState(0); // height of the Android keyboard, which otherwise covers the page
   const [html] = useState(() => page.replace('--bot:0px', `--bot:${Math.round(inset.bottom)}px`));
   const call = (f: 'back' | 'away' | 'here') => web.current?.injectJavaScript(`window.shell?.${f}();true`);
 
   useEffect(() => {
     const state = AppState.addEventListener('change', s => { if (s === 'background') call('away'); if (s === 'active') call('here'); });
     const back = BackHandler.addEventListener('hardwareBackPress', () => { call('back'); return true; });
+    const up = Platform.OS === 'android' ? Keyboard.addListener('keyboardDidShow', e => setKeys(e.endCoordinates.height + inset.bottom)) : null, down = Keyboard.addListener('keyboardDidHide', () => setKeys(0));
     const late = setTimeout(() => SplashScreen.hideAsync(), 4000);
-    return () => { state.remove(); back.remove(); clearTimeout(late); };
-  }, []);
+    return () => { state.remove(); back.remove(); up?.remove(); down.remove(); clearTimeout(late); };
+  }, [inset.bottom]);
 
   const heard = ({ nativeEvent: { data } }: WebViewMessageEvent) => {
     if (data === 'tick') Haptics.selectionAsync();
@@ -34,7 +35,7 @@ function Counter() {
   const again = () => setRound(n => n + 1); // the system may drop the page to free memory; start it afresh
 
   return (
-    <View style={[styles.fill, { backgroundColor: dark ? '#0b1f66' : '#1748d4', paddingTop: inset.top, paddingLeft: inset.left, paddingRight: inset.right }]}>
+    <View style={[styles.fill, { backgroundColor: dark ? '#0b1f66' : '#1748d4', paddingTop: inset.top, paddingBottom: keys, paddingLeft: inset.left, paddingRight: inset.right }]}>
       <StatusBar style="light" />
       <WebView<{}>
         key={round} ref={web} style={styles.web} source={{ html, baseUrl: HOME }} originWhitelist={['*']}
