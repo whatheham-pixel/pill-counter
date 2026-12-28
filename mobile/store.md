@@ -1,0 +1,56 @@
+# 數藥仔 上架資料
+
+識別碼 `com.asaburu.pillcounter`（上架後不能改）。類別：工具程式；次要：生產力。價格：免費。只做 iPhone，不做 iPad。
+
+## 商店文字
+
+- **名稱**：數藥仔：鏡頭數藥丸
+- **副標題**：對準就數，不用上網
+- **關鍵字**：數藥丸,膠囊,藥片,藥師,藥局,點藥,盤點,計數,顆數,相機,離線
+- **宣傳文字**：鏡頭對著藥丸，數字馬上出來。全部在手機裡運算，沒有網路也能用。
+
+**介紹**
+
+把藥丸平鋪在桌上，鏡頭對準，顆數就會即時跳出來。
+
+・即時計數：不用拍照，拿穩就看到數字
+・定格核對：每一顆都圈起來編號，漏掉的點一下補上，多的點一下刪掉
+・雙色膠囊、緊貼排列也能數
+・設定目標顆數，直接看還差幾顆
+・分批累計，數很多的時候不用自己加
+・也能數相簿裡的照片和影片
+・全部在手機裡運算，沒有網路也能用，不用註冊
+・數錯了可以按「勘誤」回報，幫助它變得更準
+
+使用提醒：
+・一次數一種藥，平鋪不要疊起來
+・底色和藥丸要分得開，白色藥丸放深色底最準
+・數藥仔是輔助計數的工具，不是醫療器材，有可能數錯。請再由人核對一次，不要直接當作配藥或服藥的依據
+
+## 網址
+
+- 隱私權：https://whatheham-pixel.github.io/pill-counter/privacy.html
+- 支援：同上
+
+## 給審核人員的備註（英文）
+
+No sign-in is needed. The app opens with a built-in demo picture that is counted live, so it can be tried without any pills. To test the camera, tap 開啟鏡頭 and point it at a few pills, capsules or similar small objects lying flat; tap 定格核對 to freeze and check the result. 拍照或選照片 counts a photo.
+
+All counting runs on the device with a neural network that ships inside the app; it works in airplane mode. The only upload is optional: after freezing, 勘誤 (report a miscount) asks for the correct number and sends that single photo when the user taps 送出 (send).
+
+The app only counts objects. It does not identify medicines, give dosage advice, diagnose or treat, and it tells the user to check the count by hand.
+
+## 隱私權問卷
+
+| 項目 | 收集？ | 用途 | 和身分連結 | 追蹤 |
+| --- | --- | --- | --- | --- |
+| 照片或影片 | 是，只有使用者自己送出的勘誤照片 | App 功能、分析（改進辨識） | 否 | 否 |
+| 其他使用者內容 | 是，勘誤填的正確顆數 | App 功能、分析（改進辨識） | 否 | 否 |
+| 其他 | 否 | | | |
+
+## 還缺
+
+- [ ] Apple 開發者帳號通過
+- [ ] App Store Connect 建立 App、API 金鑰放進 Expo（簽章和送審用）
+- [ ] 真的 iPhone 上測過鏡頭
+- [ ] 6.9 吋 iPhone 截圖
