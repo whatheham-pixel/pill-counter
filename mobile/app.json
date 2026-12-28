@@ -19,15 +19,46 @@
     },
     "android": {
       "package": "com.whatheham.pillcounter",
-      "permissions": ["android.permission.CAMERA"],
+      "permissions": [
+        "android.permission.CAMERA"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#1748d4",
         "foregroundImage": "./assets/icon-front.png",
         "monochromeImage": "./assets/icon-mono.png"
-      }
+      },
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "plugins": [
-      ["expo-splash-screen", { "backgroundColor": "#1748d4", "image": "./assets/splash.png", "imageWidth": 180, "dark": { "backgroundColor": "#0b1f66", "image": "./assets/splash.png" } }]
-    ]
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#1748d4",
+          "image": "./assets/splash.png",
+          "imageWidth": 180,
+          "dark": {
+            "backgroundColor": "#0b1f66",
+            "image": "./assets/splash.png"
+          }
+        }
+      ]
+    ],
+    "owner": "asaburu",
+    "extra": {
+      "eas": {
+        "projectId": "56b1a828-0679-4e4b-bab3-9e47daeb9e35"
+      }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/56b1a828-0679-4e4b-bab3-9e47daeb9e35"
+    }
   }
 }

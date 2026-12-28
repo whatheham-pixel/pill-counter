@@ -1,9 +1,38 @@
 {
-  "cli": { "appVersionSource": "remote" },
-  "build": {
-    "preview": { "distribution": "internal", "android": { "buildType": "apk", "image": "latest" }, "ios": { "image": "latest" } },
-    "simulator": { "extends": "preview", "ios": { "simulator": true, "image": "latest" } },
-    "production": { "autoIncrement": true, "android": { "image": "latest" }, "ios": { "image": "latest" } }
+  "cli": {
+    "appVersionSource": "remote"
   },
-  "submit": { "production": {} }
+  "build": {
+    "preview": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk",
+        "image": "latest"
+      },
+      "ios": {
+        "image": "latest"
+      },
+      "channel": "preview"
+    },
+    "simulator": {
+      "extends": "preview",
+      "ios": {
+        "simulator": true,
+        "image": "latest"
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "android": {
+        "image": "latest"
+      },
+      "ios": {
+        "image": "latest"
+      },
+      "channel": "production"
+    }
+  },
+  "submit": {
+    "production": {}
+  }
 }

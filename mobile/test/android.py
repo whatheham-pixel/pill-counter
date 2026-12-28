@@ -12,8 +12,8 @@ def nodes():
 def find(t,wait=30):
     e=time.time()+wait
     while time.time()<e:
-        for s,b,c in nodes():
-            if t in s and b[2]>b[0] and b[3]>b[1]:return b
+        N=[n for n in nodes() if n[1][2]>n[1][0] and n[1][3]>n[1][1]]
+        for s,b,c in [n for n in N if n[0]==t]+[n for n in N if t in n[0]]:return b
         time.sleep(1)
 def tap(t,wait=30):
     b=find(t,wait);say('tap',t,b)
@@ -28,8 +28,9 @@ for t in('While using the app','僅限這次使用','使用應用程式時'):
 time.sleep(8);shot('a4-camera');say('camera texts',texts()[:14])
 if tap('定格核對'):
     time.sleep(12);shot('a5-hold');say('hold texts',texts()[:14])
-    if tap('勘誤'):time.sleep(5);shot('a6-keyboard');say('form',find('正確是幾顆',3),'send',find('送出',3))
+    if tap('勘誤'):time.sleep(5);shot('a6-keyboard');say('form',find('正確是幾顆',3),'send',find('送出',3),'keyboard',b'mInputShown=true' in adb('shell','dumpsys','input_method'))
     for k in range(4):adb('shell','input','keyevent','4');time.sleep(2);shot(f'a7-back{k}');say('back',k,texts()[:6])
 adb('shell','am','start','-W','-n',P+'/.MainActivity');time.sleep(14);shot('a8-second');say('second start',texts()[:10])
 adb('shell','input','keyevent','3');time.sleep(3);adb('shell','am','start','-W','-n',P+'/.MainActivity');time.sleep(6);shot('a9-return');say('after coming back',texts()[:10])
-say('running:',adb('shell','pidof',P).decode().strip());L=adb('logcat','-d').decode('utf8','replace');say('\n'.join([l for l in L.splitlines() if re.search(r'FATAL|AndroidRuntime|chromium.*(CONSOLE|Error)|ReactNativeJS',l)][-25:]));log.close()
+adb('shell','cmd','uimode','night','yes');time.sleep(4);shot('b1-dark');adb('shell','settings','put','system','accelerometer_rotation','0');adb('shell','settings','put','system','user_rotation','1');time.sleep(6);shot('b2-side')
+say('running:',adb('shell','pidof',P).decode().strip());L=adb('logcat','-d').decode('utf8','replace');say('\n'.join([l for l in L.splitlines() if re.search(r'FATAL|AndroidRuntime.* E |chromium.*(CONSOLE|Error)|ReactNativeJS',l)][-25:]));log.close()
