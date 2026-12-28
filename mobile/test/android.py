@@ -12,7 +12,10 @@ def nodes():
 def find(t,wait=30):
     e=time.time()+wait
     while time.time()<e:
-        N=[n for n in nodes() if n[1][2]>n[1][0] and n[1][3]>n[1][1]]
+        A=nodes()
+        for s,b,c in A:
+            if s=='Wait' and any("isn't responding" in x[0] for x in A):say('system dialog closed');adb('shell','input','tap',str((b[0]+b[2])//2),str((b[1]+b[3])//2));time.sleep(2);A=nodes();break
+        N=[n for n in A if n[1][2]>n[1][0] and n[1][3]>n[1][1]]
         for s,b,c in [n for n in N if n[0]==t]+[n for n in N if t in n[0]]:return b
         time.sleep(1)
 def tap(t,wait=30):
@@ -20,7 +23,7 @@ def tap(t,wait=30):
     if b:adb('shell','input','tap',str((b[0]+b[2])//2),str((b[1]+b[3])//2))
     return b
 def texts():return [s for s,b,c in nodes() if s]
-say(adb('install','-r',O+'/pill.apk',t=300).decode());adb('logcat','-c');adb('shell','am','start','-W','-n',P+'/.MainActivity');time.sleep(3);shot('a1-start')
+say(adb('install','-r',O+'/pill.apk',t=300).decode());adb('shell','settings','put','global','hide_error_dialogs','1');adb('shell','am','broadcast','-a','android.intent.action.CLOSE_SYSTEM_DIALOGS');time.sleep(20);adb('logcat','-c');adb('shell','am','start','-W','-n',P+'/.MainActivity');time.sleep(3);shot('a1-start')
 say('page ready:',find('開啟鏡頭',90));time.sleep(12);shot('a2-demo');say('demo texts',texts()[:14])
 tap('開啟鏡頭');time.sleep(3);shot('a3-permission');say('dialog',texts()[:8])
 for t in('While using the app','僅限這次使用','使用應用程式時'):
@@ -33,5 +36,5 @@ if tap('定格核對'):
     for k in range(4):adb('shell','input','keyevent','4');time.sleep(2);shot(f'a7-back{k}');say('back',k,texts()[:6])
 adb('shell','am','force-stop',P);adb('shell','am','start','-W','-n',P+'/.MainActivity');time.sleep(14);shot('a8-second');say('second start',texts()[:10])
 adb('shell','input','keyevent','3');time.sleep(3);adb('shell','am','start','-W','-n',P+'/.MainActivity');time.sleep(6);shot('a9-return');say('after coming back',texts()[:10])
-adb('shell','cmd','uimode','night','yes');time.sleep(4);shot('b1-dark')
+[adb('shell','input','swipe','500','1900','500','300','200') for _ in range(4)];time.sleep(1);shot('b0-bottom');tap('隱私說明與聯絡方式',10);time.sleep(6);shot('b0-privacy');say('front app',re.findall(r'(?:mCurrentFocus|topResumedActivity)=.*',adb('shell','dumpsys','activity','activities').decode('utf8','replace')+adb('shell','dumpsys','window').decode('utf8','replace'))[:2]);adb('shell','am','start','-W','-n',P+'/.MainActivity');time.sleep(3);adb('shell','cmd','uimode','night','yes');time.sleep(4);shot('b1-dark')
 say('running:',adb('shell','pidof',P).decode().strip());L=adb('logcat','-d').decode('utf8','replace');say('\n'.join([l for l in L.splitlines() if re.search(r'FATAL|AndroidRuntime.* E |chromium.*(CONSOLE|Error)|ReactNativeJS',l)][-25:]));log.close()
