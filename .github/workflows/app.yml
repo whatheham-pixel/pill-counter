@@ -1,7 +1,7 @@
 # Builds the phone app and opens it on an emulated Android phone and an iPhone simulator. Pictures go to the branch app-test.
 name: app
 on:
-  push: { branches: [app], paths: ['mobile/**', '*.js', '*.html', '.github/workflows/app.yml'] }
+  push: { branches: [app], paths: ['mobile/**', '!mobile/test/*.sh', '*.js', '*.html', '.github/workflows/app.yml'] }
 permissions: { contents: write }
 concurrency: { group: app-android, cancel-in-progress: true }
 defaults: { run: { working-directory: mobile } }

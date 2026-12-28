@@ -8,7 +8,8 @@ concurrency: { group: app-ios, cancel-in-progress: true }
 defaults: { run: { working-directory: mobile } }
 jobs:
   ios:
-    runs-on: macos-26
+    strategy: { fail-fast: false, matrix: { include: [{ os: macos-26, arch: arm64 }, { os: macos-15-intel, arch: x86_64 }] } }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
@@ -17,6 +18,6 @@ jobs:
       - run: npm ci
       - run: npx expo prebuild -p ios --no-install
       - run: cd ios && pod install
-      - run: bash test/ios.sh
+      - run: bash test/ios.sh ${{ matrix.arch }}
       - if: always()
-        run: bash test/publish.sh ios
+        run: bash test/publish.sh ios-${{ matrix.arch }}
