@@ -1,0 +1,33 @@
+{
+  "expo": {
+    "name": "數藥仔",
+    "slug": "pill-counter",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#1748d4",
+    "ios": {
+      "bundleIdentifier": "com.whatheham.pillcounter",
+      "supportsTablet": false,
+      "infoPlist": {
+        "CFBundleDevelopmentRegion": "zh_TW",
+        "NSCameraUsageDescription": "用鏡頭對著藥丸，即時算出有幾顆。影像只在手機上運算。",
+        "NSMicrophoneUsageDescription": "錄影來數藥丸時，手機的錄影功能會用到麥克風。",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.whatheham.pillcounter",
+      "permissions": ["android.permission.CAMERA"],
+      "adaptiveIcon": {
+        "backgroundColor": "#1748d4",
+        "foregroundImage": "./assets/icon-front.png",
+        "monochromeImage": "./assets/icon-mono.png"
+      }
+    },
+    "plugins": [
+      ["expo-splash-screen", { "backgroundColor": "#1748d4", "image": "./assets/splash.png", "imageWidth": 180, "dark": { "backgroundColor": "#0b1f66", "image": "./assets/splash.png" } }]
+    ]
+  }
+}

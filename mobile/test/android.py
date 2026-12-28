@@ -1,0 +1,35 @@
+# Opens the app on the emulator and uses it like a person: demo picture, camera, freeze, report form with keyboard, back button.
+import subprocess,time,re,os
+O=os.path.join(os.environ['GITHUB_WORKSPACE'],'out');os.makedirs(O,exist_ok=True);P='com.whatheham.pillcounter';log=open(O+'/android.txt','w')
+def say(*a):print(*a,flush=True);print(*a,file=log,flush=True)
+def adb(*a,t=90):return subprocess.run(['adb',*a],capture_output=True,timeout=t).stdout
+def shot(n):open(f'{O}/{n}.png','wb').write(adb('exec-out','screencap','-p'))
+def nodes():
+    adb('shell','uiautomator','dump','/sdcard/u.xml');x=adb('shell','cat','/sdcard/u.xml').decode('utf8','replace');R=[]
+    for m in re.finditer(r'<node [^>]*>',x):
+        g=lambda k:(re.search(rf' {k}="([^"]*)"',m[0]) or [0,''])[1];b=list(map(int,re.findall(r'\d+',g('bounds'))));R.append((g('text') or g('content-desc'),b,g('class')))
+    return R
+def find(t,wait=30):
+    e=time.time()+wait
+    while time.time()<e:
+        for s,b,c in nodes():
+            if t in s and b[2]>b[0] and b[3]>b[1]:return b
+        time.sleep(1)
+def tap(t,wait=30):
+    b=find(t,wait);say('tap',t,b)
+    if b:adb('shell','input','tap',str((b[0]+b[2])//2),str((b[1]+b[3])//2))
+    return b
+def texts():return [s for s,b,c in nodes() if s]
+say(adb('install','-r',O+'/pill.apk',t=300).decode());adb('logcat','-c');adb('shell','am','start','-W','-n',P+'/.MainActivity');time.sleep(3);shot('a1-start')
+say('page ready:',find('開啟鏡頭',90));time.sleep(12);shot('a2-demo');say('demo texts',texts()[:14])
+tap('開啟鏡頭');time.sleep(3);shot('a3-permission');say('dialog',texts()[:8])
+for t in('While using the app','僅限這次使用','使用應用程式時'):
+    if find(t,3):tap(t,3);break
+time.sleep(8);shot('a4-camera');say('camera texts',texts()[:14])
+if tap('定格核對'):
+    time.sleep(12);shot('a5-hold');say('hold texts',texts()[:14])
+    if tap('勘誤'):time.sleep(5);shot('a6-keyboard');say('form',find('正確是幾顆',3),'send',find('送出',3))
+    for k in range(4):adb('shell','input','keyevent','4');time.sleep(2);shot(f'a7-back{k}');say('back',k,texts()[:6])
+adb('shell','am','start','-W','-n',P+'/.MainActivity');time.sleep(14);shot('a8-second');say('second start',texts()[:10])
+adb('shell','input','keyevent','3');time.sleep(3);adb('shell','am','start','-W','-n',P+'/.MainActivity');time.sleep(6);shot('a9-return');say('after coming back',texts()[:10])
+say('running:',adb('shell','pidof',P).decode().strip());L=adb('logcat','-d').decode('utf8','replace');say('\n'.join([l for l in L.splitlines() if re.search(r'FATAL|AndroidRuntime|chromium.*(CONSOLE|Error)|ReactNativeJS',l)][-25:]));log.close()

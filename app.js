@@ -260,7 +260,7 @@ function panel() {
 }
 $('cam').onclick = openCam; $('stop').onclick = closeCam;
 $('hold').onclick = () => vid.readyState >= 2 && hold(snap(), '定格');
-$('again').onclick = () => { say(''); if (stream) { vid.play(); live('camera', '鏡頭即時計數'); const c = stream.getVideoTracks()[0].getCapabilities?.() ?? {}; $('torch').hidden = !c.torch } else if (heldFrom === 'video' && vid.src) { vid.play(); live('video', '影片即時計數') } else live('demo', '示範畫面') };
+$('again').onclick = () => { say(''); if (stream && !stream.active) { stream = null; openCam() } else if (stream) { vid.play(); live('camera', '鏡頭即時計數'); const c = stream.getVideoTracks()[0].getCapabilities?.() ?? {}; $('torch').hidden = !c.torch } else if (heldFrom === 'video' && vid.src) { vid.play(); live('video', '影片即時計數') } else live('demo', '示範畫面') };
 $('torch').onclick = async () => { const on = $('torch').getAttribute('aria-pressed') !== 'true'; try { await stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: on }] }); $('torch').setAttribute('aria-pressed', on) } catch { $('torch').hidden = true } };
 $('fp').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return; say('');
