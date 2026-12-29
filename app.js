@@ -350,7 +350,7 @@ $('torch').onclick = async () => { const on = $('torch').getAttribute('aria-pres
 
 // ---------- totals, records ----------
 function sums() { // batches counted one after another; while one is frozen, say what it would add up to
-  const k = batches.length, t = batches.reduce((a, b) => a + b, 0), p = $('sumt'), b = document.createElement('b'), h = mode === 'hold' && stage.dataset.state === 'held'; $('sum').hidden = !k; $('savet').textContent = way === 'photo' && !k ? '下一張' : '儲存'; store.set('batches', batches); if (!k) return;
+  const k = batches.length, t = batches.reduce((a, b) => a + b, 0), p = $('sumt'), b = document.createElement('b'), h = mode === 'hold' && stage.dataset.state === 'held'; $('sum').hidden = !k; $('savet').textContent = k ? '結算' : way === 'photo' ? '下一張' : '下一份'; store.set('batches', batches); if (!k) return;
   b.textContent = h ? t + total() : t; p.replaceChildren(h ? `前 ${k} 批 ${t} 顆，加這批共 ` : `累計 ${k} 批，共 `, b, ' 顆');
 }
 $('addb').onclick = () => { batches.push(total()); resume() };
@@ -359,7 +359,7 @@ $('save').onclick = () => {
   setZoom(1, 0, 0); const c = document.createElement('canvas'), k = 320 / Math.max(held.img.width, held.img.height); c.width = held.img.width * k; c.height = held.img.height * k; const g = c.getContext('2d'); g.drawImage(held.img, 0, 0, c.width, c.height); g.drawImage(over, 0, 0, c.width, c.height);
   const all = [...batches, total()], n = all.reduce((a, b) => a + b, 0), recs = store.get('recs', []); recs.unshift({ t: Date.now(), n, g: goal, m: all.length > 1 ? `累計 ${all.length} 批，${all.join('＋')}` : '', i: c.toDataURL('image/jpeg', .7) });
   while (recs.length > 60) recs.pop(); let ok = store.set('recs', recs); while (!ok && recs.length > 1) { recs.pop(); ok = store.set('recs', recs) }
-  if (ok) batches = []; list(); resume(); say(ok ? way === 'photo' ? `${n} 顆，已存到紀錄` : `已儲存 ${n} 顆` : '這個瀏覽器不讓網頁存資料，紀錄沒有存下來。', ok ? 3000 : 0);
+  if (ok) batches = []; list(); resume(); say(ok ? `${n} 顆，已存到紀錄` : '這個瀏覽器不讓網頁存資料，紀錄沒有存下來。', ok ? 3000 : 0);
 };
 function list() {
   const recs = store.get('recs', []), el = (t, x) => { const e = document.createElement(t); if (x != null) e.textContent = x; return e }, day = t => new Date(t).toDateString(), out = []; let ul, last = ''; $('none').hidden = !!recs.length;
@@ -422,7 +422,7 @@ addEventListener('online', flush);
 // ---------- start ----------
 new ResizeObserver(fit).observe(stage); panel(); list();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'camera' && !resting) vid.play().catch(() => { }) });
-const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=23';
+const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=24';
 // for the phone shell: what the page is doing, and what its buttons do
 globalThis.counter = { get mode() { return mode }, open: openCam, close: closeCam, back() { if (!$('veil').hidden) { if ($('mFix').hidden) aim(goal); else closeFix('') } else if (!$('logp').hidden) $('unlog').click(); else if (mode === 'hold') resume(); else return false; return true }, look: hold };
 addEventListener('keydown', e => { if (e.key === 'Escape' && counter.back()) e.preventDefault() });
