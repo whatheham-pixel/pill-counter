@@ -420,11 +420,12 @@ $('mFix').onsubmit = async e => {
 addEventListener('online', flush);
 
 // ---------- start ----------
-new ResizeObserver(fit).observe(stage); panel(); list();
+new ResizeObserver(fit).observe(stage); list();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'camera' && !resting) vid.play().catch(() => { }) });
 const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=24';
 // for the phone shell: what the page is doing, and what its buttons do
 globalThis.counter = { get mode() { return mode }, open: openCam, close: closeCam, back() { if (!$('veil').hidden) { if ($('mFix').hidden) aim(goal); else closeFix('') } else if (!$('logp').hidden) $('unlog').click(); else if (mode === 'hold') resume(); else return false; return true }, look: hold };
+panel();
 addEventListener('keydown', e => { if (e.key === 'Escape' && counter.back()) e.preventDefault() });
 async function begin() { // straight to the camera when that raises no surprise question
   if (globalThis.ReactNativeWebView) return openCam();

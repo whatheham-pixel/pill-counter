@@ -46,6 +46,7 @@ The app only counts objects. It does not identify medicines, give dosage advice,
 | --- | --- | --- | --- | --- |
 | 照片或影片 | 是，只有使用者自己回報的照片 | App 功能、分析（改進辨識） | 否 | 否 |
 | 其他使用者內容 | 是，回報時填的正確顆數 | App 功能、分析（改進辨識） | 否 | 否 |
+| 裝置 ID | 是，檢查更新時送給 Expo 的隨機安裝編號 | App 功能、分析 | 否 | 否 |
 | 其他 | 否 | | | |
 
 ## 還缺
