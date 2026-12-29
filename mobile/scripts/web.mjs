@@ -27,7 +27,7 @@ const bridge = `{
   window.shell = {
     back() { if (shown('mFix')) $('nofix').click(); else if (shown('mHold')) $('again').click(); else if (shown('stop')) $('stop').click(); else tell('leave') },
     away() { if (cam()) { away = true; $('stop').click() } },
-    camera(ok) { allowed = ok; if (ok) $('fp').click(); else { $('msg').hidden = false; $('msg').textContent = '要拍照，請到手機的「設定」允許數藥仔使用相機。也可以按「選照片」。' } },
+    camera(ok) { allowed = ok; if (ok && navigator.userActivation?.isActive !== false) $('fp').click(); else if (ok) { $('msg').hidden = false; $('msg').textContent = '可以拍照了，請再按一次「拍照」。' } else { $('msg').hidden = false; $('msg').textContent = '要拍照，請到手機的「設定」允許數藥仔使用相機。也可以按「選照片」。' } },
     here() { if (away) { away = false; $('cam').click() } },
   };
   new MutationObserver(() => { const on = cam(); if (on !== was) { was = on; tell(on ? 'awake' : 'rest') } }).observe($('stop'), { attributes: true, attributeFilter: ['hidden'] });

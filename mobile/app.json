@@ -34,6 +34,7 @@
       ]
     },
     "plugins": [
+      "./plugins/photo",
       [
         "expo-splash-screen",
         {
