@@ -88,8 +88,8 @@ button{cursor:pointer;touch-action:manipulation}
 </style>
 <section class="ctl" aria-label="操作">
 <div id="mLive">
-<div class="row"><button class="b p" id="cam" type="button" disabled>開啟鏡頭</button><button class="b p" id="hold" type="button" hidden>定格核對</button></div>
-<div class="row"><label class="b" id="lp">拍照或選照片<input type="file" id="fp" accept="image/*"></label><label class="b" id="lv">錄影或選影片<input type="file" id="fv" accept="video/*"></label><button class="b" id="stop" type="button" hidden>關閉鏡頭</button></div>
+<div class="row"><button class="b p" id="cam" type="button" disabled>即時數藥</button><button class="b p" id="hold" type="button" hidden>定格核對</button></div>
+<div class="row"><label class="b" id="lp">拍照<input type="file" id="fp" accept="image/*" capture="environment"></label><label class="b" id="lg">選照片<input type="file" id="fg" accept="image/*"></label><button class="b" id="stop" type="button" hidden>關閉鏡頭</button></div>
 </div>
 <div id="mHold" hidden>
 <div class="row"><button class="b p" id="save" type="button">儲存結果</button><button class="b" id="again" type="button">繼續數</button></div>
@@ -133,8 +133,8 @@ button{cursor:pointer;touch-action:manipulation}
 </ul></div>
 <p class="care">影像在你的裝置上運算，不會上傳；只有按「勘誤」並送出時，才會上傳那一張照片和正確顆數，用來改進辨識。這是原型，數量請務必再由人核對一次，不要直接當作配藥或服藥的依據。<a href="https://whatheham-pixel.github.io/pill-counter/privacy.html" target="_blank" rel="noopener">隱私說明與聯絡方式</a></p>
 </div></section>
-<script src="engine.js?v=17"></script>
-<script src="model.js?v=17"></script>
-<script src="app.js?v=17"></script>
+<script src="engine.js?v=18"></script>
+<script src="model.js?v=18"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>

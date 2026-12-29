@@ -24,8 +24,14 @@ def tap(t,wait=30):
     return b
 def texts():return [s for s,b,c in nodes() if s]
 say(adb('install','-r',O+'/pill.apk',t=300).decode());adb('shell','settings','put','global','hide_error_dialogs','1');adb('shell','am','broadcast','-a','android.intent.action.CLOSE_SYSTEM_DIALOGS');time.sleep(20);adb('logcat','-c');adb('shell','am','start','-W','-n',P+'/.MainActivity');time.sleep(3);shot('a1-start')
-say('page ready:',find('開啟鏡頭',90));time.sleep(12);shot('a2-demo');say('demo texts',texts()[:14])
-tap('開啟鏡頭');time.sleep(3);shot('a3-permission');say('dialog',texts()[:8])
+say('page ready:',find('即時數藥',90));time.sleep(12);shot('a2-demo');say('demo texts',texts()[:14])
+tap('拍照');time.sleep(3);shot('a2-photo-permission');say('photo dialog',texts()[:6])
+for t in('While using the app','使用應用程式時'):
+    if find(t,3):tap(t,3);break
+time.sleep(4);top=lambda:re.findall(r'topResumedActivity=.*',adb('shell','dumpsys','activity','activities').decode('utf8','replace'))[:1]
+if P in str(top()):say('tap again');tap('拍照');time.sleep(5)
+shot('a2-photo');say('photo app',top());adb('shell','input','keyevent','4');time.sleep(3);say('back in',top())
+tap('即時數藥');time.sleep(3);shot('a3-permission');say('dialog',texts()[:8])
 for t in('While using the app','僅限這次使用','使用應用程式時'):
     if find(t,3):tap(t,3);break
 time.sleep(8);shot('a4-camera');say('camera texts',texts()[:14])

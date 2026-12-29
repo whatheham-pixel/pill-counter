@@ -13,7 +13,6 @@
       "infoPlist": {
         "CFBundleDevelopmentRegion": "zh_TW",
         "NSCameraUsageDescription": "用鏡頭對著藥丸，即時算出有幾顆。影像只在手機上運算。",
-        "NSMicrophoneUsageDescription": "錄影來數藥丸時，手機的錄影功能會用到麥克風。",
         "ITSAppUsesNonExemptEncryption": false
       }
     },

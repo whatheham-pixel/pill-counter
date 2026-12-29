@@ -6,8 +6,8 @@ const grab = document.createElement('canvas'), gc = grab.getContext('2d', { will
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('pill.' + k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem('pill.' + k, JSON.stringify(v)); return true } catch { return false } } };
 
 // ---------- state ----------
-let mode = 'demo';          // demo | camera | video | hold
-let engine = null, busy = false, stream = null, demo = null, heldFrom = 'demo';
+let mode = 'demo';          // demo | camera | hold
+let engine = null, busy = false, stream = null, demo = null;
 let hist = [], times = [], ms = 0, wasStable = false, loopId = 0, era = 0, shape = ''; // era goes up when results still on their way no longer fit the picture
 let held = { img: null, dets: [], odd: [], live: 0, right: null, src: null, auto: null };
 let batches = store.get('batches', []);
@@ -17,10 +17,9 @@ $('goal').value = store.get('goal', '');
 // Everything is measured in stage widths: x runs 0..1, y runs 0..tall(). Pills, tracks and the zoom window share this unit.
 const box = () => [stage.clientWidth, stage.clientHeight], tall = () => stage.clientHeight / Math.max(1, stage.clientWidth);
 function cover(sw, sh) { const [w, h] = box(), k = Math.max(w / sw, h / sh); return [(sw - w / k) / 2, (sh - h / k) / 2, w / k, h / k] }
-function whole() { const t = tall(), a = vid.videoWidth / vid.videoHeight || 1, w = Math.min(1, t * a), h = w / a; return [(1 - w) / 2, (t - h) / 2, w, h] } // where an uncropped clip sits
 function source(g) { // draw what the stage shows, in stage units
   if (mode === 'demo') g.drawImage(pic, 0, 0, 1, tall()); else if (mode === 'hold') g.drawImage(held.img, 0, 0, 1, held.img.height / held.img.width);
-  else if (mode === 'video') g.drawImage(vid, ...whole()); else g.drawImage(vid, ...cover(vid.videoWidth, vid.videoHeight), 0, 0, 1, tall());
+  else g.drawImage(vid, ...cover(vid.videoWidth, vid.videoHeight), 0, 0, 1, tall());
 }
 function fit() { const d = Math.min(3, devicePixelRatio || 1), [w, h] = box(); for (const c of [over]) { c.width = w * d; c.height = h * d } if (mode === 'hold') { setZoom(zoom.k, zoom.x, zoom.y); drawHold() } else if (mode === 'demo') drawDemo(performance.now()) }
 
@@ -37,7 +36,7 @@ function drawLive() { // iPhones can show a camera picture that has just turned 
   if (vid.readyState < 2 || !vid.videoWidth) return; const d = Math.min(2, devicePixelRatio || 1), [w, h] = box(), now = vid.videoWidth + 'x' + vid.videoHeight;
   if (now !== shape) { shape = now; era++; tracks = []; view = null; best = null; hist = [] } // turned: rings of the old picture mean nothing on the new one
   if (pic.width !== Math.round(w * d) || pic.height !== Math.round(h * d)) { pic.width = Math.round(w * d); pic.height = Math.round(h * d) }
-  if (mode === 'video') pc.clearRect(0, 0, pic.width, pic.height); pc.setTransform(pic.width, 0, 0, pic.width, 0, 0); source(pc); pc.setTransform(1, 0, 0, 1, 0, 0);
+  pc.setTransform(pic.width, 0, 0, pic.width, 0, 0); source(pc); pc.setTransform(1, 0, 0, 1, 0, 0);
 }
 function grabRect(v, px) { // window v {x,y,w,h} at px pixels per stage width -> RGBA; sides are multiples of 32 so nothing is stretched
   const W = Math.max(96, Math.ceil(v.w * px / 32 - .01) * 32), H = Math.max(96, Math.ceil(v.h * px / 32 - .01) * 32), x = v.x + v.w / 2 - W / px / 2, y = v.y + v.h / 2 - H / px / 2;
@@ -161,8 +160,8 @@ async function tick(t) {
 }
 function loop() {
   const id = ++loopId;
-  const step = t => { if (id !== loopId) return; if (mode === 'camera' || mode === 'video') drawLive(); tick(t); next() };
-  const next = () => { if ((mode === 'camera' || mode === 'video') && vid.requestVideoFrameCallback && !vid.paused) { let done = false; const go = t => { if (!done) { done = true; step(t) } }; vid.requestVideoFrameCallback(go); setTimeout(() => go(performance.now()), 120) } else requestAnimationFrame(step) };
+  const step = t => { if (id !== loopId) return; if (mode === 'camera') drawLive(); tick(t); next() };
+  const next = () => { if (mode === 'camera' && vid.requestVideoFrameCallback && !vid.paused) { let done = false; const go = t => { if (!done) { done = true; step(t) } }; vid.requestVideoFrameCallback(go); setTimeout(() => go(performance.now()), 120) } else requestAnimationFrame(step) };
   next();
 }
 const median = a => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1] };
@@ -170,7 +169,7 @@ function show(d, odd) {
   hist.push(d.length); if (hist.length > 14) hist.shift();
   const m = median(hist.slice(-9)), same = hist.slice(-12).filter(x => x === m).length, stable = hist.length >= 10 && same >= 10;
   count(m, stable ? 'ok' : 'wait'); if (stable && !wasStable && mode !== 'demo') navigator.vibrate?.(30); wasStable = stable;
-  const [x, y, w, h] = mode === 'video' ? whole() : [0, 0, 1, tall()], near = d.filter(p => Math.min(p[0] - x, p[1] - y, x + w - p[0], y + h - p[1]) < p[3] * 1.1).length;
+  const near = d.filter(p => Math.min(p[0], p[1], 1 - p[0], tall() - p[1]) < p[3] * 1.1).length;
   warn(near && mode !== 'demo' ? '有藥丸太靠近邊緣，請讓全部都在畫面裡' : ''); paint(d, false, odd);
 }
 function count(n, s) {
@@ -249,7 +248,7 @@ function merge(L) { // the same pill in several looks: scores average, a look th
 const total = () => held.right ?? held.dets.length;
 async function hold(img, label, src = null) {
   if (!engine) return; const from = mode; held = { img, dets: [], odd: [], live: from === 'hold' || !hist.length ? null : median(hist.slice(-9)), right: null, src, auto: null, how: from === 'hold' ? held.how : src ? 'photo' : from }; $('fix').disabled = true;
-  if (from !== 'hold') heldFrom = from; mode = 'hold'; loopId++; era++; vid.pause();
+  mode = 'hold'; loopId++; era++; vid.pause();
   pic.width = img.width; pic.height = img.height; pc.drawImage(img, 0, 0); vid.hidden = true; oc.clearRect(0, 0, over.width, over.height);
   $('tag').textContent = label; $('tag').classList.remove('live'); tools(); warn(''); say(''); panel(); if (from !== 'hold') setZoom(1, 0, 0);
   while (busy) await new Promise(r => setTimeout(r, 8));
@@ -261,10 +260,10 @@ function drawHold() { paint(held.dets, true, held.odd); count(total(), 'hold') }
 function snap() { // copy what the stage shows now
   const [w, h] = box(), c = document.createElement('canvas'); let k;
   if (mode === 'demo') { k = Math.min(1, 1280 / Math.max(pic.width, pic.height)); c.width = pic.width * k; c.height = pic.height * k; c.getContext('2d').drawImage(pic, 0, 0, c.width, c.height); return c }
-  const s = cover(vid.videoWidth, vid.videoHeight), W = mode === 'video' ? vid.videoWidth / whole()[2] : s[2]; k = Math.min(2000 / Math.max(W, W * h / w), 1); c.width = W * k; c.height = c.width * h / w; const g = c.getContext('2d'); g.fillStyle = '#0f37ab'; g.fillRect(0, 0, c.width, c.height); g.setTransform(c.width, 0, 0, c.width, 0, 0); source(g); return c;
+  const s = cover(vid.videoWidth, vid.videoHeight), W = s[2]; k = Math.min(2000 / Math.max(W, W * h / w), 1); c.width = W * k; c.height = c.width * h / w; const g = c.getContext('2d'); g.fillStyle = '#0f37ab'; g.fillRect(0, 0, c.width, c.height); g.setTransform(c.width, 0, 0, c.width, 0, 0); source(g); return c;
 }
 
-// ---------- camera, photo, video ----------
+// ---------- camera, photo ----------
 // 4:3 is the whole sensor; 16:9 would cut off a quarter of the width of a phone held upright.
 const ULTRA = /ultra[ -]?wide|超廣角|超广角|超広角|초광각/i;
 let wide = null; // how this phone reaches its ultra-wide lens: { id } of a camera, or { zoom }; null when it has none
@@ -277,37 +276,36 @@ async function findWide() { // lens names can be read only after the camera has 
 function tools() { $('torch').hidden = mode !== 'camera' || !able().torch; $('lens').hidden = mode !== 'camera' || !wide; $('lens').setAttribute('aria-pressed', !!wide && store.get('wide', false)) }
 async function openCam() {
   say('');
-  const no = self === top ? '相機沒有開啟。請在瀏覽器裡允許這個網站使用相機，再按一次；或按「錄影或選影片」，錄好後會邊播邊數。' : '這裡沒辦法直接開鏡頭。請用手機的 Safari 或 Chrome 打開這一頁並允許相機；或按「錄影或選影片」，錄好後會邊播邊數。';
+  const no = self === top ? '相機沒有開啟。請在瀏覽器裡允許這個網站使用相機，再按一次；或按「拍照」，拍好就會數。' : '這裡沒辦法直接開鏡頭。請用手機的 Safari 或 Chrome 打開這一頁並允許相機；或按「拍照」，拍好就會數。';
   if (!navigator.mediaDevices?.getUserMedia) return say(no);
   try {
     const want = store.get('wide', false), id = want && store.get('wideId', ''); quit();
     if (id) stream = await camera(id).catch(() => null); stream ??= await camera(); wide = await findWide();
     if (want && wide?.id && track().getSettings?.().deviceId !== wide.id) { quit(); stream = await camera(wide.id).catch(() => { wide = null; return camera() }) }
     if (wide?.id) store.set('wideId', wide.id);
-    vid.removeAttribute('src'); vid.srcObject = stream; vid.loop = false; await vid.play(); live('camera', '鏡頭即時計數');
+    vid.removeAttribute('src'); vid.srcObject = stream; vid.loop = false; await vid.play(); live('camera', '即時數藥');
     const set = o => track()?.applyConstraints({ advanced: [o] }).catch(() => { }); if (able().focusMode?.includes('continuous')) await set({ focusMode: 'continuous' }); if (wide?.zoom) await set({ zoom: want ? wide.zoom : 1 });
     $('torch').setAttribute('aria-pressed', 'false'); tools(); const t = track(); if (t) t.onended = () => mode === 'camera' && closeCam();
-  } catch (e) { quit(); if (mode === 'camera') closeCam(); say(e.name === 'NotFoundError' ? '找不到相機。可以改用照片或影片來數。' : no) }
+  } catch (e) { quit(); if (mode === 'camera') closeCam(); say(e.name === 'NotFoundError' ? '找不到相機。可以改用「選照片」。' : no) }
 }
 $('lens').onclick = async () => { const b = $('lens'); b.disabled = true; store.set('wide', !store.get('wide', false)); b.setAttribute('aria-pressed', store.get('wide', false)); await openCam(); b.disabled = false };
 function live(m, label) { mode = m; cancelAnimationFrame(glide); setZoom(1, 0, 0); hist = []; times = []; tracks = []; view = null; best = null; wasStable = false; era++; vid.hidden = m === 'demo'; if (m !== 'demo') drawLive(); $('tag').textContent = label; $('tag').classList.toggle('live', m === 'camera'); warn(''); count(0, 'wait'); panel(); tools(); loop() }
 function closeCam() { quit(); vid.pause(); vid.srcObject = null; $('torch').setAttribute('aria-pressed', 'false'); live('demo', '示範畫面') }
 function panel() {
-  $('mFix').hidden = true; const h = mode === 'hold', run = mode === 'camera' || mode === 'video'; $('mLive').hidden = h; $('mHold').hidden = !h; $('cam').hidden = run; $('hold').hidden = !run; $('stop').hidden = !run; $('stop').textContent = mode === 'video' ? '關閉影片' : '關閉鏡頭'; $('lp').hidden = $('lv').hidden = run;
-  const again = stream ? '繼續用鏡頭數' : heldFrom === 'video' ? '繼續播影片' : '重新開始'; $('again').textContent = again;
+  $('mFix').hidden = true; const h = mode === 'hold', run = mode === 'camera'; $('mLive').hidden = h; $('mHold').hidden = !h; $('cam').hidden = run; $('hold').hidden = !run; $('stop').hidden = !run; $('lp').hidden = $('lg').hidden = run;
+  $('again').textContent = stream ? '繼續即時數藥' : '重新開始';
 }
 $('cam').onclick = openCam; $('stop').onclick = closeCam;
 $('hold').onclick = () => vid.readyState >= 2 && hold(snap(), '定格');
-$('again').onclick = () => { say(''); if (stream && !stream.active) { stream = null; openCam() } else if (stream) { vid.play(); live('camera', '鏡頭即時計數') } else if (heldFrom === 'video' && vid.src) { vid.play(); live('video', '影片即時計數') } else live('demo', '示範畫面') };
+$('again').onclick = () => { say(''); if (stream && !stream.active) { stream = null; openCam() } else if (stream) { vid.play(); live('camera', '即時數藥') } else live('demo', '示範畫面') };
 $('torch').onclick = async () => { const on = $('torch').getAttribute('aria-pressed') !== 'true'; try { await stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: on }] }); $('torch').setAttribute('aria-pressed', on) } catch { $('torch').hidden = true } };
-$('fp').onchange = async e => {
+$('fp').onchange = $('fg').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return; say('');
   try {
     const b = await createImageBitmap(f, { imageOrientation: 'from-image' }), [w, h] = box(), k = Math.min(1, 2200 / Math.max(b.width, b.height)), iw = b.width * k, ih = b.height * k, s = Math.max(iw / w, ih / h), c = document.createElement('canvas');
     c.width = Math.round(w * s); c.height = Math.round(h * s); const g = c.getContext('2d'); g.fillStyle = '#0f37ab'; g.fillRect(0, 0, c.width, c.height); g.drawImage(b, (c.width - iw) / 2, (c.height - ih) / 2, iw, ih); hist = []; hold(c, '照片', { file: f, x: (c.width - iw) / 2 / c.width, y: (c.height - ih) / 2 / c.width, w: iw / c.width });
   } catch { say('這張照片打不開，請換一張 JPG 或 PNG。') }
 };
-$('fv').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; say(''); if (vid.src) URL.revokeObjectURL(vid.src); vid.srcObject = null; vid.src = URL.createObjectURL(f); vid.loop = true; vid.onerror = () => { if (vid.src && mode === 'video') { say('這段影片打不開，請換一段 MP4。'); closeCam() } }; live('video', '影片即時計數'); try { await vid.play() } catch { say('影片沒有自動播放，請再選一次。') } };
 
 // ---------- totals, records ----------
 function sums() { $('sum').hidden = !batches.length; const t = batches.reduce((a, b) => a + b, 0), p = $('sumt'); p.textContent = `累計 ${batches.length} 批：${batches.join(' + ')} = `; const b = document.createElement('b'); b.textContent = t; p.append(b); store.set('batches', batches) }
@@ -379,6 +377,6 @@ addEventListener('online', flush);
 // ---------- start ----------
 new ResizeObserver(fit).observe(stage); sums(); list();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'camera') vid.play().catch(() => { }) });
-const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=17';
+const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=18';
 flush(); startEngine().then(e => { engine = e; $('cam').disabled = false; $('perf').textContent = '模型就緒'; loop() }, e => { $('perf').textContent = '無法啟動'; $('st').textContent = '無法辨識'; say('這個瀏覽器太舊，跑不動辨識模型。請更新系統或改用新版的 Chrome、Safari。（' + e.message + '）') });
 }

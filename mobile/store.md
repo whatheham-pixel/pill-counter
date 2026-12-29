@@ -18,7 +18,7 @@
 ・雙色膠囊、緊貼排列也能數
 ・設定目標顆數，直接看還差幾顆
 ・分批累計，數很多的時候不用自己加
-・也能數相簿裡的照片和影片
+・也可以拍照數，或數相簿裡的照片
 ・全部在手機裡運算，沒有網路也能用，不用註冊
 ・數錯了可以按「勘誤」回報，幫助它變得更準
 
@@ -34,7 +34,7 @@
 
 ## 給審核人員的備註（英文）
 
-No sign-in is needed. The app opens with a built-in demo picture that is counted live, so it can be tried without any pills. To test the camera, tap 開啟鏡頭 and point it at a few pills, capsules or similar small objects lying flat; tap 定格核對 to freeze and check the result. 拍照或選照片 counts a photo.
+No sign-in is needed. The app opens with a built-in demo picture that is counted live, so it can be tried without any pills. To test the camera, tap 即時數藥 and point it at a few pills, capsules or similar small objects lying flat; tap 定格核對 to freeze and check the result. 拍照 takes a photo and counts it; 選照片 counts one from the library.
 
 All counting runs on the device with a neural network that ships inside the app; it works in airplane mode. The only upload is optional: after freezing, 勘誤 (report a miscount) asks for the correct number and sends that single photo when the user taps 送出 (send).
 

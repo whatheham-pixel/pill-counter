@@ -3,7 +3,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { AppState, BackHandler, Keyboard, Linking, Platform, StyleSheet, useColorScheme, View } from 'react-native';
+import { AppState, BackHandler, Keyboard, Linking, PermissionsAndroid, Platform, StyleSheet, useColorScheme, View } from 'react-native';
 import { initialWindowMetrics, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import page from './web/page';
@@ -31,6 +31,7 @@ function Counter() {
     else if (data === 'awake') activateKeepAwakeAsync('camera');
     else if (data === 'rest') deactivateKeepAwake('camera');
     else if (data === 'leave') BackHandler.exitApp();
+    else if (data === 'camera') PermissionsAndroid.request('android.permission.CAMERA').then(r => web.current?.injectJavaScript(`window.shell?.camera(${r === 'granted'});true`));
   };
   const again = () => setRound(n => n + 1); // the system may drop the page to free memory; start it afresh
 
