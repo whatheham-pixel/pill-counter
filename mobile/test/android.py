@@ -36,6 +36,8 @@ if tap('定格'):
     if tap('數錯了'):time.sleep(5);shot('a6-keyboard');say('form',find('正確是幾顆',3),'send',find('送出',3),'keyboard',b'mInputShown=true' in adb('shell','dumpsys','input_method'))
     adb('shell','input','text','12');time.sleep(1);shot('a6-typed')
     for k in range(4):adb('shell','input','keyevent','4');time.sleep(2);shot(f'a7-back{k}');say('back',k,texts()[:6])
+adb('shell','am','force-stop',P);adb('shell','am','start','-W','-n',P+'/.MainActivity');time.sleep(14);shot('a8-second');say('second start',texts()[:10])
+adb('shell','input','keyevent','3');time.sleep(3);adb('shell','am','start','-W','-n',P+'/.MainActivity');time.sleep(6);shot('a9-return');say('after coming back',texts()[:10])
 # the other way: a picture first, then the count
 if not tap('拍照數',10):bad.append('no photo mode')
 time.sleep(3);shot('a7-photo');say('photo texts',texts()[:14])
@@ -43,8 +45,11 @@ if not find('按「拍照」就開始數',5):bad.append('photo mode counts befor
 if tap('拍照',10):
     time.sleep(12);shot('a7-photo-held');say('photo held',texts()[:14])
     if not tap('重拍',5):bad.append('no picture was taken')
-adb('shell','am','force-stop',P);adb('shell','am','start','-W','-n',P+'/.MainActivity');time.sleep(14);shot('a8-second');say('second start',texts()[:10])
-adb('shell','input','keyevent','3');time.sleep(3);adb('shell','am','start','-W','-n',P+'/.MainActivity');time.sleep(6);shot('a9-return');say('after coming back',texts()[:10])
+    time.sleep(3)
+    if tap('拍照',10):
+        time.sleep(12)
+        if tap('下一張',5):time.sleep(3);shot('a7-next');say('after next',texts()[:14])
+        else:bad.append('no next button')
 if not tap('紀錄',10):bad.append('no records button')
 time.sleep(2);shot('b0-records')
 [adb('shell','input','swipe','500','1900','500','300','200') for _ in range(4)];time.sleep(1);shot('b0-bottom');tap('隱私說明與聯絡方式',10) or bad.append('no privacy link');time.sleep(6);shot('b0-privacy');say('front app',re.findall(r'(?:mCurrentFocus|topResumedActivity)=.*',adb('shell','dumpsys','activity','activities').decode('utf8','replace')+adb('shell','dumpsys','window').decode('utf8','replace'))[:2]);adb('shell','am','start','-W','-n',P+'/.MainActivity');time.sleep(3);adb('shell','cmd','uimode','night','yes');time.sleep(4);shot('b1-dark')
