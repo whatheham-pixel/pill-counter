@@ -251,7 +251,7 @@ async function hold(img, label, src = null) {
   if (!engine) return; const from = mode; held = { img, dets: [], odd: [], live: from === 'hold' || !hist.length ? null : median(hist.slice(-9)), right: null, src, auto: null, how: from === 'hold' ? held.how : src ? 'photo' : from }; $('fix').disabled = true;
   if (from !== 'hold') heldFrom = from; mode = 'hold'; loopId++; era++; vid.pause();
   pic.width = img.width; pic.height = img.height; pc.drawImage(img, 0, 0); vid.hidden = true; oc.clearRect(0, 0, over.width, over.height);
-  $('tag').textContent = label; $('tag').classList.remove('live'); $('torch').hidden = true; warn(''); say(''); panel(); if (from !== 'hold') setZoom(1, 0, 0);
+  $('tag').textContent = label; $('tag').classList.remove('live'); tools(); warn(''); say(''); panel(); if (from !== 'hold') setZoom(1, 0, 0);
   while (busy) await new Promise(r => setTimeout(r, 8));
   busy = true; try { const r = await careful(); held.dets = order(r.keep); held.odd = r.odd; held.auto = { dets: held.dets, odd: held.odd }; $('fix').disabled = false } catch (e) { say('辨識中斷了：' + e.message) } busy = false; if (mode !== 'hold') return;
   const n = held.dets.length; if (held.odd.length) warn(`有 ${held.odd.length} 個沒算進去（虛線：大小、顏色不同或疑似重疊），實際有的話請按「勘誤」`); else if (held.live != null && held.live !== n) warn(`即時看到 ${held.live} 顆，定格算出 ${n} 顆，請仔細核對`);
@@ -265,26 +265,40 @@ function snap() { // copy what the stage shows now
 }
 
 // ---------- camera, photo, video ----------
-async function openCam() {
-  say(''); const md = navigator.mediaDevices;
-  const no = self === top ? '相機沒有開啟。請在瀏覽器裡允許這個網站使用相機，再按一次；或按「錄影或選影片」，錄好後會邊播邊數。' : '這裡沒辦法直接開鏡頭。請用手機的 Safari 或 Chrome 打開這一頁並允許相機；或按「錄影或選影片」，錄好後會邊播邊數。';
-  if (!md?.getUserMedia) return say(no);
-  try {
-    stream = await md.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } } });
-    vid.removeAttribute('src'); vid.srcObject = stream; vid.loop = false; await vid.play(); live('camera', '鏡頭即時計數');
-    const tr = stream.getVideoTracks()[0], cap = tr.getCapabilities?.() ?? {}; if (cap.focusMode?.includes('continuous')) tr.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => { });
-    $('torch').hidden = !cap.torch; tr.onended = () => mode === 'camera' && closeCam();
-  } catch (e) { stream?.getTracks().forEach(t => t.stop()); stream = null; say(e.name === 'NotFoundError' ? '找不到相機。可以改用照片或影片來數。' : no) }
+// 4:3 is the whole sensor; 16:9 would cut off a quarter of the width of a phone held upright.
+const ULTRA = /ultra[ -]?wide|超廣角|超广角|超広角|초광각/i;
+let wide = null; // how this phone reaches its ultra-wide lens: { id } of a camera, or { zoom }; null when it has none
+const camera = id => navigator.mediaDevices.getUserMedia({ audio: false, video: { ...(id ? { deviceId: { exact: id } } : { facingMode: { ideal: 'environment' } }), width: { ideal: 1920 }, height: { ideal: 1440 }, frameRate: { ideal: 30 } } });
+const track = () => stream?.getVideoTracks()[0], able = () => track()?.getCapabilities?.() ?? {}, quit = () => { const t = track(); if (t) t.onended = null; stream?.getTracks().forEach(t => t.stop()); stream = null };
+async function findWide() { // lens names can be read only after the camera has been allowed
+  const d = (await navigator.mediaDevices.enumerateDevices?.().catch(() => []) ?? []).find(d => d.kind === 'videoinput' && ULTRA.test(d.label) && !/front|前/i.test(d.label)), z = able().zoom;
+  return d ? { id: d.deviceId } : z && z.min < .95 ? { zoom: z.min } : null;
 }
-function live(m, label) { mode = m; cancelAnimationFrame(glide); setZoom(1, 0, 0); hist = []; times = []; tracks = []; view = null; best = null; wasStable = false; era++; vid.hidden = m === 'demo'; if (m !== 'demo') drawLive(); $('tag').textContent = label; $('tag').classList.toggle('live', m === 'camera'); warn(''); count(0, 'wait'); panel(); loop() }
-function closeCam() { stream?.getTracks().forEach(t => t.stop()); stream = null; vid.pause(); vid.srcObject = null; $('torch').hidden = true; $('torch').setAttribute('aria-pressed', 'false'); live('demo', '示範畫面') }
+function tools() { $('torch').hidden = mode !== 'camera' || !able().torch; $('lens').hidden = mode !== 'camera' || !wide; $('lens').setAttribute('aria-pressed', !!wide && store.get('wide', false)) }
+async function openCam() {
+  say('');
+  const no = self === top ? '相機沒有開啟。請在瀏覽器裡允許這個網站使用相機，再按一次；或按「錄影或選影片」，錄好後會邊播邊數。' : '這裡沒辦法直接開鏡頭。請用手機的 Safari 或 Chrome 打開這一頁並允許相機；或按「錄影或選影片」，錄好後會邊播邊數。';
+  if (!navigator.mediaDevices?.getUserMedia) return say(no);
+  try {
+    const want = store.get('wide', false), id = want && store.get('wideId', ''); quit();
+    if (id) stream = await camera(id).catch(() => null); stream ??= await camera(); wide = await findWide();
+    if (want && wide?.id && track().getSettings?.().deviceId !== wide.id) { quit(); stream = await camera(wide.id).catch(() => { wide = null; return camera() }) }
+    if (wide?.id) store.set('wideId', wide.id);
+    vid.removeAttribute('src'); vid.srcObject = stream; vid.loop = false; await vid.play(); live('camera', '鏡頭即時計數');
+    const set = o => track()?.applyConstraints({ advanced: [o] }).catch(() => { }); if (able().focusMode?.includes('continuous')) await set({ focusMode: 'continuous' }); if (wide?.zoom) await set({ zoom: want ? wide.zoom : 1 });
+    $('torch').setAttribute('aria-pressed', 'false'); tools(); const t = track(); if (t) t.onended = () => mode === 'camera' && closeCam();
+  } catch (e) { quit(); if (mode === 'camera') closeCam(); say(e.name === 'NotFoundError' ? '找不到相機。可以改用照片或影片來數。' : no) }
+}
+$('lens').onclick = async () => { const b = $('lens'); b.disabled = true; store.set('wide', !store.get('wide', false)); b.setAttribute('aria-pressed', store.get('wide', false)); await openCam(); b.disabled = false };
+function live(m, label) { mode = m; cancelAnimationFrame(glide); setZoom(1, 0, 0); hist = []; times = []; tracks = []; view = null; best = null; wasStable = false; era++; vid.hidden = m === 'demo'; if (m !== 'demo') drawLive(); $('tag').textContent = label; $('tag').classList.toggle('live', m === 'camera'); warn(''); count(0, 'wait'); panel(); tools(); loop() }
+function closeCam() { quit(); vid.pause(); vid.srcObject = null; $('torch').setAttribute('aria-pressed', 'false'); live('demo', '示範畫面') }
 function panel() {
   $('mFix').hidden = true; const h = mode === 'hold', run = mode === 'camera' || mode === 'video'; $('mLive').hidden = h; $('mHold').hidden = !h; $('cam').hidden = run; $('hold').hidden = !run; $('stop').hidden = !run; $('stop').textContent = mode === 'video' ? '關閉影片' : '關閉鏡頭'; $('lp').hidden = $('lv').hidden = run;
   const again = stream ? '繼續用鏡頭數' : heldFrom === 'video' ? '繼續播影片' : '重新開始'; $('again').textContent = again;
 }
 $('cam').onclick = openCam; $('stop').onclick = closeCam;
 $('hold').onclick = () => vid.readyState >= 2 && hold(snap(), '定格');
-$('again').onclick = () => { say(''); if (stream && !stream.active) { stream = null; openCam() } else if (stream) { vid.play(); live('camera', '鏡頭即時計數'); const c = stream.getVideoTracks()[0].getCapabilities?.() ?? {}; $('torch').hidden = !c.torch } else if (heldFrom === 'video' && vid.src) { vid.play(); live('video', '影片即時計數') } else live('demo', '示範畫面') };
+$('again').onclick = () => { say(''); if (stream && !stream.active) { stream = null; openCam() } else if (stream) { vid.play(); live('camera', '鏡頭即時計數') } else if (heldFrom === 'video' && vid.src) { vid.play(); live('video', '影片即時計數') } else live('demo', '示範畫面') };
 $('torch').onclick = async () => { const on = $('torch').getAttribute('aria-pressed') !== 'true'; try { await stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: on }] }); $('torch').setAttribute('aria-pressed', on) } catch { $('torch').hidden = true } };
 $('fp').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return; say('');
@@ -365,6 +379,6 @@ addEventListener('online', flush);
 // ---------- start ----------
 new ResizeObserver(fit).observe(stage); sums(); list();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'camera') vid.play().catch(() => { }) });
-const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=16';
+const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=17';
 flush(); startEngine().then(e => { engine = e; $('cam').disabled = false; $('perf').textContent = '模型就緒'; loop() }, e => { $('perf').textContent = '無法啟動'; $('st').textContent = '無法辨識'; say('這個瀏覽器太舊，跑不動辨識模型。請更新系統或改用新版的 Chrome、Safari。（' + e.message + '）') });
 }
