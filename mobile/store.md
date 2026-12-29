@@ -50,7 +50,8 @@ The app only counts objects. It does not identify medicines, give dosage advice,
 
 ## 還缺
 
-- [ ] Apple 開發者帳號通過
-- [ ] App Store Connect 建立 App、API 金鑰放進 Expo（簽章和送審用）
+- [x] Apple 開發者帳號通過（12/29）
+- [x] App Store Connect 建立 App（Apple ID 6853514652）；金鑰放在 GitHub Secrets，推 `testflight` 分支就會打包上傳
+- [ ] 換一把新的 API 金鑰（現在這把曾貼在對話裡）
 - [ ] 真的 iPhone 上測過鏡頭
 - [ ] 6.9 吋 iPhone 截圖
