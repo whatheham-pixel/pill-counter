@@ -24,7 +24,7 @@ function source(g) { // draw what the stage shows, in stage units
   if (mode === 'demo') g.drawImage(pic, 0, 0, 1, tall()); else if (mode === 'hold') g.drawImage(held.img, 0, 0, 1, held.img.height / held.img.width);
   else if (mode === 'video') g.drawImage(vid, ...whole()); else g.drawImage(vid, ...cover(vid.videoWidth, vid.videoHeight), 0, 0, 1, tall());
 }
-function fit() { const d = Math.min(3, devicePixelRatio || 1), [w, h] = box(); for (const c of [over]) { c.width = w * d; c.height = h * d } if (mode === 'hold') drawHold(); else if (mode === 'demo') drawDemo(performance.now()) }
+function fit() { const d = Math.min(3, devicePixelRatio || 1), [w, h] = box(); for (const c of [over]) { c.width = w * d; c.height = h * d } if (mode === 'hold') { setZoom(zoom.k, zoom.x, zoom.y); drawHold() } else if (mode === 'demo') drawDemo(performance.now()) }
 
 // ---------- sources ----------
 function drawDemo(t) {
@@ -188,11 +188,11 @@ function say(t) { $('msg').hidden = !t; $('msg').textContent = t || '' }
 
 // ---------- drawing ----------
 function paint(d, numbers, odd = []) {
-  const W = over.width, H = over.height, kx = W, ky = W, dp = W / Math.max(1, stage.clientWidth); oc.clearRect(0, 0, W, H);
+  const W = over.width, H = over.height, dp = W / Math.max(1, stage.clientWidth), kx = W * zoom.k, ky = kx, ox = zoom.x * dp, oy = zoom.y * dp; oc.clearRect(0, 0, W, H);
   oc.textAlign = 'center'; oc.textBaseline = 'middle';
-  oc.setLineDash([6 * dp, 5 * dp]); for (const p of odd) { oc.beginPath(); oc.ellipse(p[0] * kx, p[1] * ky, p[2] * kx, p[3] * ky, p[4], 0, 7); oc.lineWidth = 4.5 * dp; oc.strokeStyle = '#0b1f66b0'; oc.stroke(); oc.lineWidth = 2.4 * dp; oc.strokeStyle = '#ffd9d4'; oc.stroke() } oc.setLineDash([]);
+  oc.setLineDash([6 * dp, 5 * dp]); for (const p of odd) { oc.beginPath(); oc.ellipse(p[0] * kx + ox, p[1] * ky + oy, p[2] * kx, p[3] * ky, p[4], 0, 7); oc.lineWidth = 4.5 * dp; oc.strokeStyle = '#0b1f66b0'; oc.stroke(); oc.lineWidth = 2.4 * dp; oc.strokeStyle = '#ffd9d4'; oc.stroke() } oc.setLineDash([]);
   d.forEach((p, i) => {
-    const x = p[0] * kx, y = p[1] * ky, a = p[2] * kx * 1.06, b = p[3] * ky * 1.06, unsure = p[5] < SURE;
+    const x = p[0] * kx + ox, y = p[1] * ky + oy, a = p[2] * kx * 1.06, b = p[3] * ky * 1.06, unsure = p[5] < SURE;
     oc.beginPath(); oc.ellipse(x, y, a, b, p[4], 0, 7); oc.lineWidth = 4.5 * dp; oc.strokeStyle = '#0b1f66b0'; oc.stroke(); oc.lineWidth = 2.2 * dp; oc.strokeStyle = unsure && numbers ? '#ff4a38' : '#fff'; oc.stroke();
     if (!numbers) { oc.beginPath(); oc.arc(x, y, Math.min(4 * dp, b * .4), 0, 7); oc.fillStyle = '#f0402f'; oc.fill(); return }
     const ten = (i + 1) % 10 === 0; if (b < 8.5 * dp && !ten) { oc.beginPath(); oc.arc(x, y, Math.min(3 * dp, b * .4), 0, 7); oc.fillStyle = '#0b1f66'; oc.fill(); return } // crowded: number every tenth pill only
@@ -205,6 +205,35 @@ function order(d) { // reading order in rows, so numbers are easy to follow
   if (!d.length) return d; const rh = median(d.map(p => p[3])) * 2.4, s = [...d].sort((a, b) => a[1] - b[1]), rows = []; let r = [];
   for (const p of s) { if (r.length && p[1] - r[0][1] > rh) { rows.push(r); r = [] } r.push(p) } rows.push(r);
   return rows.flatMap((q, i) => q.sort((a, b) => i % 2 ? b[0] - a[0] : a[0] - b[0]));
+}
+
+// ---------- zooming the frozen picture: two fingers, drag, trackpad or the button ----------
+const zoom = { k: 1, x: 0, y: 0 }; let dragged = false, glide = 0; // picture point p shows at p * k + (x, y), in CSS pixels
+function setZoom(k, x, y) {
+  const [w, h] = box(); k = Math.min(8, Math.max(1, k)); if (k < 1.02) k = 1;
+  zoom.k = k; zoom.x = Math.min(0, Math.max(w - w * k, x)); zoom.y = Math.min(0, Math.max(h - h * k, y));
+  pic.style.transform = k === 1 ? '' : `translate(${zoom.x}px,${zoom.y}px) scale(${k})`; over.style.touchAction = k === 1 ? '' : 'none';
+  $('zoom').textContent = k === 1 ? '放大' : '還原'; $('zoom').hidden = mode !== 'hold'; if (mode === 'hold') paint(held.dets, true, held.odd);
+}
+const zoomAt = (k, cx, cy, px = cx, py = cy) => { k = Math.min(8, Math.max(1, k)); setZoom(k, px - (cx - zoom.x) / zoom.k * k, py - (cy - zoom.y) / zoom.k * k) }; // the point under (cx, cy) moves to (px, py)
+$('zoom').onclick = () => {
+  const a = { ...zoom }, [w, h] = box(), d = held.dets, m = i => d.length ? median(d.map(p => p[i])) * w : [w, h][i] / 2, k = a.k > 1 ? 1 : 2.5, b = k === 1 ? { x: 0, y: 0 } : { x: w / 2 - m(0) * k, y: h / 2 - m(1) * k };
+  const t0 = performance.now(), long = matchMedia('(prefers-reduced-motion:reduce)').matches ? 1 : 220; cancelAnimationFrame(glide);
+  const go = t => { const q = Math.min(1, Math.max(0, (t - t0) / long)), e = 1 - (1 - q) ** 3; setZoom(a.k + (k - a.k) * e, a.x + (b.x - a.x) * e, a.y + (b.y - a.y) * e); if (q < 1 && mode === 'hold') glide = requestAnimationFrame(go) }; go(t0 + (long === 1 ? 1 : 0));
+};
+{
+  let last = null; const spot = e => { const r = over.getBoundingClientRect(), t = [...e.touches].slice(0, 2).map(q => [q.clientX - r.left, q.clientY - r.top]); return t.length > 1 ? { n: 2, x: (t[0][0] + t[1][0]) / 2, y: (t[0][1] + t[1][1]) / 2, d: Math.hypot(t[0][0] - t[1][0], t[0][1] - t[1][1]) || 1 } : t.length ? { n: 1, x: t[0][0], y: t[0][1], d: 1 } : null };
+  over.addEventListener('touchstart', e => { if (mode !== 'hold') return; if (e.touches.length === 1) dragged = false; else { dragged = true; e.preventDefault() } cancelAnimationFrame(glide); last = spot(e) }, { passive: false });
+  over.addEventListener('touchmove', e => {
+    if (mode !== 'hold' || !last) return; const s = spot(e); if (s.n === 1 && zoom.k === 1) return; // one finger on an unzoomed picture scrolls the page
+    if (e.cancelable) e.preventDefault(); if (s.n !== last.n) { last = s; return } if (s.n === 1 && !dragged && Math.hypot(s.x - last.x, s.y - last.y) < 7) return; // a shaky tap is still a tap
+    dragged = true; zoomAt(zoom.k * s.d / last.d, last.x, last.y, s.x, s.y); last = s;
+  }, { passive: false });
+  over.addEventListener('touchend', e => { last = spot(e) }); over.addEventListener('touchcancel', () => { last = null });
+  over.addEventListener('wheel', e => { if (mode !== 'hold' || !(e.ctrlKey || zoom.k > 1)) return; e.preventDefault(); const r = over.getBoundingClientRect(); zoomAt(zoom.k * Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .002)), e.clientX - r.left, e.clientY - r.top) }, { passive: false });
+  let from = null; over.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') return; dragged = false; from = mode === 'hold' && zoom.k > 1 ? [e.clientX, e.clientY] : null });
+  addEventListener('pointermove', e => { if (!from || e.pointerType !== 'mouse') return; const dx = e.clientX - from[0], dy = e.clientY - from[1]; if (!dragged && Math.hypot(dx, dy) < 5) return; dragged = true; setZoom(zoom.k, zoom.x + dx, zoom.y + dy); from = [e.clientX, e.clientY] });
+  addEventListener('pointerup', () => { from = null });
 }
 
 // ---------- hold: freeze, recount at higher detail, correct by tapping ----------
@@ -224,7 +253,7 @@ async function hold(img, label, src = null) {
   if (!engine) return; const from = mode; held = { img, dets: [], odd: [], live: from === 'hold' || !hist.length ? null : median(hist.slice(-9)), right: null, src, auto: null, tapped: false, how: from === 'hold' ? held.how : src ? 'photo' : from }; $('fix').disabled = true;
   if (from !== 'hold') heldFrom = from; mode = 'hold'; loopId++; era++; vid.pause();
   pic.width = img.width; pic.height = img.height; pc.drawImage(img, 0, 0); vid.hidden = true; oc.clearRect(0, 0, over.width, over.height);
-  $('tag').textContent = label; $('tag').classList.remove('live'); $('torch').hidden = true; warn(''); say(''); panel();
+  $('tag').textContent = label; $('tag').classList.remove('live'); $('torch').hidden = true; warn(''); say(''); panel(); if (from !== 'hold') setZoom(1, 0, 0);
   while (busy) await new Promise(r => setTimeout(r, 8));
   busy = true; try { const r = await careful(); held.dets = order(r.keep); held.odd = r.odd; held.auto = { dets: held.dets, odd: held.odd }; $('fix').disabled = false } catch (e) { say('辨識中斷了：' + e.message) } busy = false; if (mode !== 'hold') return;
   const n = held.dets.length; if (held.odd.length) warn(`有 ${held.odd.length} 個沒算進去（虛線：大小、顏色不同或疑似重疊），點一下可以加入`); else if (held.live != null && held.live !== n) warn(`即時看到 ${held.live} 顆，定格算出 ${n} 顆，請仔細核對`);
@@ -237,7 +266,7 @@ function snap() { // copy what the stage shows now
   const s = cover(vid.videoWidth, vid.videoHeight), W = mode === 'video' ? vid.videoWidth / whole()[2] : s[2]; k = Math.min(2000 / Math.max(W, W * h / w), 1); c.width = W * k; c.height = c.width * h / w; const g = c.getContext('2d'); g.fillStyle = '#0f37ab'; g.fillRect(0, 0, c.width, c.height); g.setTransform(c.width, 0, 0, c.width, 0, 0); source(g); return c;
 }
 over.addEventListener('click', e => {
-  if (mode !== 'hold') return; const r = over.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.width, tip = 14 / r.width;
+  if (mode !== 'hold' || dragged) return; const r = over.getBoundingClientRect(), u = r.width * zoom.k, x = (e.clientX - r.left - zoom.x) / u, y = (e.clientY - r.top - zoom.y) / u, tip = 14 / u;
   held.tapped = true; held.right = null; let best = -1, bd = 1;
   const all = [...held.dets, ...held.odd]; all.forEach((p, i) => { const dx = x - p[0], dy = y - p[1], c = Math.cos(p[4]), s = Math.sin(p[4]), a = Math.max(tip, p[2]), b = Math.max(tip, p[3]), q = Math.hypot((dx * c + dy * s) / a, (-dx * s + dy * c) / b); if (q < bd) { bd = q; best = i } });
   if (best >= held.dets.length) { held.dets = order([...held.dets, [...all[best].slice(0, 5), 1]]); held.odd = held.odd.filter(p => p !== all[best]) }
@@ -258,7 +287,7 @@ async function openCam() {
     $('torch').hidden = !cap.torch; tr.onended = () => mode === 'camera' && closeCam();
   } catch (e) { stream?.getTracks().forEach(t => t.stop()); stream = null; say(e.name === 'NotFoundError' ? '找不到相機。可以改用照片或影片來數。' : no) }
 }
-function live(m, label) { mode = m; hist = []; times = []; tracks = []; view = null; best = null; wasStable = false; era++; vid.hidden = m === 'demo'; if (m !== 'demo') drawLive(); $('tag').textContent = label; $('tag').classList.toggle('live', m === 'camera'); warn(''); count(0, 'wait'); panel(); loop() }
+function live(m, label) { mode = m; cancelAnimationFrame(glide); setZoom(1, 0, 0); hist = []; times = []; tracks = []; view = null; best = null; wasStable = false; era++; vid.hidden = m === 'demo'; if (m !== 'demo') drawLive(); $('tag').textContent = label; $('tag').classList.toggle('live', m === 'camera'); warn(''); count(0, 'wait'); panel(); loop() }
 function closeCam() { stream?.getTracks().forEach(t => t.stop()); stream = null; vid.pause(); vid.srcObject = null; $('torch').hidden = true; $('torch').setAttribute('aria-pressed', 'false'); live('demo', '示範畫面') }
 function panel() {
   $('mFix').hidden = true; const h = mode === 'hold', run = mode === 'camera' || mode === 'video'; $('mLive').hidden = h; $('mHold').hidden = !h; $('cam').hidden = run; $('hold').hidden = !run; $('stop').hidden = !run; $('stop').textContent = mode === 'video' ? '關閉影片' : '關閉鏡頭'; $('lp').hidden = $('lv').hidden = run;
@@ -349,6 +378,6 @@ addEventListener('online', flush);
 // ---------- start ----------
 new ResizeObserver(fit).observe(stage); sums(); list();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'camera') vid.play().catch(() => { }) });
-const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=13';
+const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=14';
 flush(); startEngine().then(e => { engine = e; $('cam').disabled = false; $('perf').textContent = '模型就緒'; loop() }, e => { $('perf').textContent = '無法啟動'; $('st').textContent = '無法辨識'; say('這個瀏覽器太舊，跑不動辨識模型。請更新系統或改用新版的 Chrome、Safari。（' + e.message + '）') });
 }

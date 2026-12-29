@@ -35,6 +35,7 @@ button{cursor:pointer;touch-action:manipulation}
 .tag{position:absolute;left:12px;top:12px;background:#0b1f66d9;color:#fff;border-radius:99px;padding:4px 12px;font-size:14px;z-index:3;max-width:calc(100% - 80px);pointer-events:none}
 .tag.live::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--red);margin-right:7px}
 .torch{position:absolute;right:12px;top:12px;z-index:3;border:0;border-radius:99px;min-height:44px;padding:0 16px;background:#0b1f66d9;color:#fff}
+#pic{transform-origin:0 0}
 .torch[aria-pressed=true]{background:#fff;color:#0b1f66}
 .warn{position:absolute;left:12px;right:12px;bottom:12px;z-index:3;margin:0 auto;width:fit-content;max-width:calc(100% - 24px);background:#fff;color:#a51f12;border-radius:14px;padding:7px 14px;font-size:14px;line-height:1.4;pointer-events:none}
 .cap{position:relative;z-index:4;display:grid;grid-template-columns:1fr 1fr;width:min(92%,440px);height:96px;margin:14px auto 0;border-radius:52px;overflow:hidden;background:#fff;box-shadow:0 8px 20px #04103f4d}
@@ -54,6 +55,7 @@ button{cursor:pointer;touch-action:manipulation}
 <canvas id="over" aria-label="已圈出的藥丸，定格後可點按修正"></canvas>
 <div class="tag" id="tag">示範畫面</div>
 <button class="torch" id="torch" type="button" aria-pressed="false" hidden>補光</button>
+<button class="torch" id="zoom" type="button" hidden>放大</button>
 <p class="warn" id="warn" role="status" hidden></p>
 </div>
 <div class="cap"><div class="n" id="num">0</div><div class="s" id="side" aria-live="polite"><b id="st">準備中</b><span id="st2">顆</span></div></div>
@@ -93,7 +95,7 @@ button{cursor:pointer;touch-action:manipulation}
 <div id="mHold" hidden>
 <div class="row"><button class="b p" id="save" type="button">儲存結果</button><button class="b" id="again" type="button">繼續數</button></div>
 <div class="row"><button class="b" id="addb" type="button">加入累計</button><button class="b fix" id="fix" type="button" disabled>勘誤</button></div>
-<p class="msg">點圈起來的藥丸可以刪掉，點空白處可以補一顆，點錯就再點一次。紅圈是模型比較沒把握的，請優先看。數錯了請按「勘誤」。</p>
+<p class="msg">點圈起來的藥丸可以刪掉，點空白處可以補一顆，點錯就再點一次。看不清楚就用兩指放大，或按右上角的「放大」。紅圈是模型比較沒把握的，請優先看。數錯了請按「勘誤」。</p>
 </div>
 <form id="mFix" hidden novalidate>
 <label for="right" id="fixn">正確是幾顆？</label>
@@ -135,8 +137,8 @@ button{cursor:pointer;touch-action:manipulation}
 </ul></div>
 <p class="care">影像在你的裝置上運算，不會上傳；只有按「勘誤」並送出時，才會上傳那一張照片和正確顆數，用來改進辨識。這是原型，數量請務必再由人核對一次，不要直接當作配藥或服藥的依據。<a href="https://whatheham-pixel.github.io/pill-counter/privacy.html" target="_blank" rel="noopener">隱私說明與聯絡方式</a></p>
 </div></section>
-<script src="engine.js?v=13"></script>
-<script src="model.js?v=13"></script>
-<script src="app.js?v=13"></script>
+<script src="engine.js?v=14"></script>
+<script src="model.js?v=14"></script>
+<script src="app.js?v=14"></script>
 </body>
 </html>
