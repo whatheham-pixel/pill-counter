@@ -108,7 +108,7 @@ button{cursor:pointer;touch-action:manipulation}
 </div>
 <div class="pad" id="mHold" hidden>
 <button class="it" id="addb" type="button"><svg class="ic" width="26" height="26" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 4v14M4 11h14"/></svg>加入累計</button>
-<button class="tri" id="save" type="button"><svg viewBox="0 0 128 112" aria-hidden="true"><path d="M14 14H114L64 98Z"/></svg><span>儲存</span></button>
+<button class="tri" id="save" type="button"><svg viewBox="0 0 128 112" aria-hidden="true"><path d="M14 14H114L64 98Z"/></svg><span id="savet">儲存</span></button>
 <button class="it" id="fix" type="button" disabled><svg class="ic" width="26" height="26" viewBox="0 0 22 22" aria-hidden="true"><path d="M4 18V4M4 5h12l-2.6 4L16 13H4"/></svg>數錯了</button>
 </div>
 <style>
@@ -161,7 +161,7 @@ button{cursor:pointer;touch-action:manipulation}
 <section class="page" id="logp" aria-label="紀錄" hidden><div class="in">
 <h1>紀錄</h1>
 <div class="rec" id="list"></div>
-<p class="none" id="none">還沒有紀錄。數完按「儲存」，顆數、時間和小圖會留在這個瀏覽器裡。</p>
+<p class="none" id="none">還沒有紀錄。拍照數按「下一張」、即時數按「儲存」，顆數、時間和小圖會留在這個瀏覽器裡。</p>
 <h2>這樣放最準</h2>
 <ul class="set how">
 <li><b>底色和藥丸要分得開</b><span>白色藥丸放深色霧面底，避免玻璃和反光桌面。</span></li>
@@ -172,8 +172,8 @@ button{cursor:pointer;touch-action:manipulation}
 <p id="perf">載入辨識模型…</p>
 <div class="foot"><button class="tri" id="unlog" type="button"><svg viewBox="0 0 128 112" aria-hidden="true"><path d="M14 14H114L64 98Z"/></svg><span>數藥</span></button></div>
 </div></section>
-<script src="engine.js?v=22"></script>
-<script src="model.js?v=22"></script>
-<script src="app.js?v=22"></script>
+<script src="engine.js?v=23"></script>
+<script src="model.js?v=23"></script>
+<script src="app.js?v=23"></script>
 </body>
 </html>

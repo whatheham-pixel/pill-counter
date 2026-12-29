@@ -34,7 +34,7 @@
 
 ## 給審核人員的備註（英文）
 
-No sign-in is needed. The app opens the camera at once. It has two ways to count, chosen with the buttons beside the big blue one: 即時數 (live) counts while the camera looks, 拍照數 (photo) counts one picture after the shutter button 拍照 is pressed; if the camera is not allowed it shows a built-in demo picture that is counted live. To test it, point the phone at a few pills, capsules or similar small objects lying flat; tap the blue button 定格 (freeze) to check the result, then 儲存 (save) or 繼續數 (keep counting). 紀錄 shows saved counts.
+No sign-in is needed. The app opens the camera at once. It has two ways to count, chosen with the buttons beside the big blue one: 即時數 (live) counts while the camera looks, 拍照數 (photo) counts one picture after the shutter button 拍照 is pressed; if the camera is not allowed it shows a built-in demo picture that is counted live. To test it, point the phone at a few pills, capsules or similar small objects lying flat; tap the blue button 定格 (freeze) to check the result, then 儲存 (save) or 繼續數 (keep counting); after a photo, 下一張 (next) saves the count and returns to the camera. 紀錄 shows saved counts.
 
 All counting runs on the device with a neural network that ships inside the app; it works in airplane mode. The only upload is optional: after freezing, 數錯了 (report a miscount) asks for the correct number and sends that single photo when the user taps 送出 (send).
 
