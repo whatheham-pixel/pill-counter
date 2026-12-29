@@ -3,6 +3,9 @@ xcodebuild -workspace "$w" -scheme "$s" -configuration Release -sdk iphonesimula
 rm ../../out/xcode.log; a=$(ls -d build/Build/Products/Release-iphonesimulator/*.app); plutil -p "$a/Info.plist" | grep -E "Identifier|DisplayName|Usage|Encryption|MinimumOS" > ../../out/ios.txt
 d=$(xcrun simctl list devices available -j | python3 -c "import json,sys;D=json.load(sys.stdin)['devices'];L=[x for k in sorted(D) if 'iOS' in k for x in D[k] if x['name'].startswith('iPhone')];print(([x for x in L if 'Pro' in x['name'] and 'Max' not in x['name']] or L)[-1]['udid'])")
 xcrun simctl boot $d; xcrun simctl bootstatus $d -b; xcrun simctl install $d "$a"; xcrun simctl privacy $d grant camera com.asaburu.pillcounter || true
-for l in zh-Hant-TW en-US ja-JP ko-KR fr-FR; do # the app and the page inside must both follow the phone's language
-xcrun simctl terminate $d com.asaburu.pillcounter || true; xcrun simctl launch $d com.asaburu.pillcounter -AppleLanguages "($l)" -AppleLocale "${l/-Hant-/_}"; sleep 22; xcrun simctl io $d screenshot ../../out/ios-$l.png; done
-xcrun simctl ui $d appearance dark; sleep 3; xcrun simctl io $d screenshot ../../out/ios-dark.png
+set +x # opened again and again: how long until the page shows, and does it ever stay empty? An empty screen makes a small picture.
+for l in zh-Hant-TW ko-KR zh-Hant-TW ko-KR en-US ko-KR zh-Hant-TW ja-JP ko-KR fr-FR; do n=$((n+1))
+xcrun simctl terminate $d com.asaburu.pillcounter > /dev/null 2>&1 || true; xcrun simctl launch $d com.asaburu.pillcounter -AppleLanguages "($l)" -AppleLocale "${l/-Hant-/_}" > /dev/null; t0=$(date +%s); r="$n $l"
+for k in 1 2 3 4 5 6 7 8 9 10 11 12 13 14; do xcrun simctl io $d screenshot /tmp/s.png > /dev/null 2>&1; b=$(stat -f%z /tmp/s.png); r="$r $(($(date +%s)-t0))s:$((b/1024))K"; [ $b -gt 260000 ] && [ $k -gt 2 ] && break; sleep 4; done
+cp /tmp/s.png ../../out/ios-$n-$l.png; echo "$r" | tee -a ../../out/ios.txt; done
+xcrun simctl spawn $d log show --last 25m --style compact --predicate 'eventMessage CONTAINS[c] "WebContent" AND (eventMessage CONTAINS[c] "crash" OR eventMessage CONTAINS[c] "terminat" OR eventMessage CONTAINS[c] "unresponsive" OR eventMessage CONTAINS[c] "jetsam")' 2>/dev/null | tail -40 > ../../out/ios-web.txt || true; uptime | tee -a ../../out/ios.txt
