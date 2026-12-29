@@ -31,12 +31,17 @@ for t in('While using the app','僅限這次使用','使用應用程式時'):
     if find(t,3):tap(t,3);break
 time.sleep(8);shot('a4-english');say('English phone',texts()[:14])
 if not find('Freeze',10):bad.append('an English phone does not get English')
+if tap('Got it',10):
+    time.sleep(2);shot('a4-read')
+    if find('Got it',2):bad.append('the reminder about steel trays stays open')
+else:bad.append('no reminder about steel trays at the first start')
 def speak(l):adb('shell','cmd','locale','set-app-locales',P,'--user','0','--locales',l);adb('shell','am','force-stop',P);adb('shell','am','start','-W','-n',P+'/.MainActivity');time.sleep(12)
 for l,w in(('ja-JP','停止'),('ko-KR','정지'),('fr-FR','Freeze')):
     speak(l);shot('a4-'+l[:2]);say(l,texts()[:14])
     if not find(w,8):bad.append(l+' shows the wrong language')
 speak('zh-Hant-TW');shot('a4-camera');say('camera texts',texts()[:14])
 if not find('定格',10):bad.append('the app did not start the camera')
+if find('知道了',2):bad.append('the reminder about steel trays comes back')
 if tap('定格'):
     time.sleep(12);shot('a5-hold');say('hold texts',texts()[:14])
     if tap('數錯了'):time.sleep(5);shot('a6-keyboard');say('form',find('正確是幾顆',3),'send',find('送出',3),'keyboard',b'mInputShown=true' in adb('shell','dumpsys','input_method'))
@@ -47,7 +52,7 @@ adb('shell','input','keyevent','3');time.sleep(3);adb('shell','am','start','-W',
 # the other way: a picture first, then the count
 if not tap('拍照數',10):bad.append('no photo mode')
 time.sleep(3);shot('a7-photo');say('photo texts',texts()[:14])
-if not find('按「拍照」就開始數',5):bad.append('photo mode counts before the picture')
+if not find('不要用鐵盤，會反光',5):bad.append('photo mode counts before the picture')
 if tap('拍照',10):
     time.sleep(12);shot('a7-photo-held');say('photo held',texts()[:14])
     if not tap('重拍',5):bad.append('no picture was taken')

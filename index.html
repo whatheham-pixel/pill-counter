@@ -125,6 +125,17 @@ button{cursor:pointer;touch-action:manipulation}
 .ask .oops{margin:0 0 12px;background:var(--flag);color:#10233f;border-radius:12px;padding:8px 14px}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .two button{min-height:54px;border:0;border-radius:18px;background:var(--bg);font-size:18px;font-weight:700}
+.ask{max-height:calc(100% - 28px);overflow:auto}
+.pic{position:relative;border-radius:16px;overflow:hidden;line-height:0}
+.pic img{width:100%;height:auto;aspect-ratio:2/1;object-fit:cover}
+.pic i{position:absolute;left:11.6%;top:15.4%;width:77.2%;height:15%;border:3px solid #e3123b;border-radius:99px;box-shadow:0 0 0 2px #fff,inset 0 0 0 2px #fff}
+.pic b{position:absolute;right:9%;top:0;translate:0 -1px;background:#e3123b;color:#fff;border-radius:0 0 9px 9px;padding:3px 10px 4px;font-size:13px;line-height:1.25}
+.mark{position:absolute;right:8px;bottom:8px;width:32px;height:32px;padding:7px;border-radius:50%;background:#e3123b;fill:none;stroke:#fff;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;box-shadow:0 0 0 2px #fff}
+#mTip h2{margin:0 0 12px;font-size:21px;line-height:1.35}#mTip p{margin:10px 0 0;font-size:16px;color:var(--ink)}
+#mTip .so{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;align-items:center;margin:12px 0 16px}#mTip .so p{margin:0}
+.so .pic img{aspect-ratio:1}.so .mark{right:4px;bottom:4px;width:24px;height:24px;padding:5px;background:#12805c}
+#mTip .go{width:100%;min-height:54px;border:0;border-radius:18px;background:var(--blue);color:#fff;font-size:18px;font-weight:700}
+@media (min-aspect-ratio:1/1) and (max-height:480px){#mTip:not([hidden]){width:min(100% - 28px,680px);display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);column-gap:18px;align-items:center}#mTip>.pic{grid-area:1/1/5/2}#mTip>:not(.pic){grid-column:2}#mTip h2{margin:0;font-size:19px}#mTip p{font-size:15px;margin-top:4px}#mTip .so{margin:8px 0 10px;grid-template-columns:56px minmax(0,1fr)}#mTip .go{min-height:46px}}
 .two .go{background:var(--blue);color:#fff}.two .go:disabled{opacity:.6}
 </style>
 <div class="veil" id="veil" hidden></div>
@@ -141,6 +152,13 @@ button{cursor:pointer;touch-action:manipulation}
 <p class="oops" id="fixe" role="alert" hidden></p>
 <div class="two"><button type="button" id="nofix">取消</button><button class="go" id="send" type="submit">送出</button></div>
 </form>
+<section class="ask" id="mTip" role="dialog" aria-labelledby="tiph" hidden>
+<h2 id="tiph">不要放在鐵盤上數</h2>
+<div class="pic" id="tray"><img src="tray.jpg?v=27" alt="" width="900" height="450"><i></i><b>倒影</b><svg class="mark" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3l14 14M17 3 3 17"/></svg></div>
+<p>盤邊像鏡子，倒影也會被算進去：18 顆會數成 23 顆。</p>
+<div class="so"><div class="pic"><img src="mat.jpg?v=27" alt="" width="240" height="240"><svg class="mark" viewBox="0 0 20 20" aria-hidden="true"><path d="m2.5 11 5 5L17.5 4.5"/></svg></div><p>改放在不反光的平面，底色和藥丸要分得開。</p></div>
+<button class="go" id="tipok" type="button">知道了</button>
+</section>
 </main>
 <style>
 .page{position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
@@ -154,7 +172,7 @@ button{cursor:pointer;touch-action:manipulation}
 .rec span{display:block;font-size:16px;line-height:1.35}.rec small{display:block;font-size:14px;color:var(--mute);overflow-wrap:anywhere}
 .rec img{width:48px;height:52px;object-fit:cover;border-radius:10px;display:block;background:var(--line)}
 .rec button{border:0;background:none;color:var(--mute);min-height:44px;padding:0 0 0 4px;font-size:15px}
-.how li{padding:12px 0}.how b{display:block}.how span{color:var(--mute);font-size:15px}
+.how li{padding:12px 0}.how li>b{display:block}.how .pic{margin:4px 0 10px}.how li>span{color:var(--mute);font-size:15px}
 .none{margin:18px 0 0;color:var(--mute)}
 .care{margin:20px 0 6px;font-size:14px;color:var(--mute)}.care a{color:inherit;text-underline-offset:3px;display:inline-block;padding:10px 0}
 #perf{margin:0 0 8px;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
@@ -166,6 +184,7 @@ button{cursor:pointer;touch-action:manipulation}
 <p class="none" id="none">還沒有紀錄。拍照數按「下一張」、即時數按「下一份」，顆數、時間和小圖會留在這個瀏覽器裡。</p>
 <h2>這樣放最準</h2>
 <ul class="set how">
+<li><div class="pic" id="tray2"></div><b>不要放在鐵盤上數</b><span>盤邊像鏡子，倒影也會被算進去：18 顆會數成 23 顆。</span></li>
 <li><b>底色和藥丸要分得開</b><span>白色藥丸放深色霧面底，避免玻璃和反光桌面。</span></li>
 <li><b>鋪平，不要疊起來</b><span>互相碰到沒關係，疊在上面會擋住下面那顆。</span></li>
 <li><b>鏡頭在正上方，全部入鏡</b><span>靠邊的容易漏掉。拿近了拍不下，就按「廣角」（手機有超廣角鏡頭才會出現）。</span></li>
@@ -174,9 +193,9 @@ button{cursor:pointer;touch-action:manipulation}
 <p id="perf">載入辨識模型…</p>
 <div class="foot"><button class="tri" id="unlog" type="button"><svg viewBox="0 0 128 112" aria-hidden="true"><path d="M14 14H114L64 98Z"/></svg><span>數藥</span></button></div>
 </div></section>
-<script src="lang.js?v=26"></script>
-<script src="engine.js?v=26"></script>
-<script src="model.js?v=26"></script>
-<script src="app.js?v=26"></script>
+<script src="lang.js?v=27"></script>
+<script src="engine.js?v=27"></script>
+<script src="model.js?v=27"></script>
+<script src="app.js?v=27"></script>
 </body>
 </html>

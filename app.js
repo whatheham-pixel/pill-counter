@@ -187,19 +187,21 @@ function loop() {
   next();
 }
 const median = a => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1] };
+let sway = {}; // the count going up and down again and again: something shiny is mirroring the pills
 function show(d, odd) {
   hist.push(d.length); if (hist.length > 14) hist.shift();
   const m = median(hist.slice(-9)), same = hist.slice(-12).filter(x => x === m).length, stable = hist.length >= 10 && same >= 10;
   count(m, stable ? 'ok' : 'wait'); if (stable && !wasStable && mode !== 'demo') navigator.vibrate?.(30); wasStable = stable;
+  const now = performance.now(); if (m !== sway.n) { const d = Math.sign(m - sway.n); if (d === -sway.d) sway.at.push(now); sway.d = d; sway.n = m; sway.at = sway.at.filter(t => now - t < 8000); if (m && sway.at.length > 4) sway.till = now + 2500 }
   const near = d.filter(p => Math.min(p[0], p[1], 1 - p[0], tall() - p[1]) < p[3] * 1.1).length;
-  warn(near && mode !== 'demo' ? tr('有藥丸太靠近邊緣，請讓全部都在畫面裡') : ''); paint(d, false, odd);
+  warn(near && mode !== 'demo' ? tr('有藥丸太靠近邊緣，請讓全部都在畫面裡') : mode !== 'demo' && now < sway.till ? tr('數字一直跳？鐵盤或反光桌面會照出倒影，請換不反光的平面') : ''); paint(d, false, odd);
 }
 const lead = t => { $('lead').textContent = t; $('lead').hidden = !t; $('num').hidden = !!t; $('ke').hidden = !!t || mode !== 'hold' }; // words where the count will be
 function count(n, s) {
   const aim = aiming(); lead(aim ? tr('鋪平，全部入鏡') : '');
   const num = $('num'); if (num.textContent !== '' + n) num.textContent = n;
   const g = mode === 'demo' ? 0 : goal, look = s === 'wait' ? 'wait' : g && n === g ? 'even' : 'ok'; if (num.dataset.s !== look) num.dataset.s = look;
-  const a = mode === 'demo' ? tr('這是示範，按「數藥」開始') : aim ? tr('按「拍照」就開始數') : g ? n === g ? tr('剛好') : n < g ? tr('還差 {0} 顆', g - n) : tr('多了 {0} 顆', n - g) : s === 'hold' ? held.right != null ? tr('已回報，謝謝') : tr('兩指放大，看看有沒有漏掉') : s === 'ok' ? tr('數量穩定') : tr('確認中，請拿穩');
+  const a = mode === 'demo' ? tr('這是示範，按「數藥」開始') : aim ? tr('不要用鐵盤，會反光') : g ? n === g ? tr('剛好') : n < g ? tr('還差 {0} 顆', g - n) : tr('多了 {0} 顆', n - g) : s === 'hold' ? held.right != null ? tr('已回報，謝謝') : tr('兩指放大，看看有沒有漏掉') : !n ? tr('不要用鐵盤，會反光') : s === 'ok' ? tr('數量穩定') : tr('確認中，請拿穩');
   if ($('st').textContent !== a) $('st').textContent = a;
   if (s === 'hold') { const k = tr('顆', n); if ($('ke').textContent !== k) $('ke').textContent = k }
   const b = !g ? tr('設目標') : aim || s === 'hold' || n === g ? tr('目標 {0}', g) : tr('改目標'), t = $('goalt'); if (t.textContent !== b) t.textContent = b; $('goalb').hidden = mode === 'demo' || !g && s === 'hold'; dial(n, g);
@@ -326,20 +328,20 @@ async function openCam() {
     if (id) stream = await camera(id).catch(() => null); stream ??= await camera(); wide = await findWide();
     if (want && wide?.id && track().getSettings?.().deviceId !== wide.id) { quit(); stream = await camera(wide.id).catch(() => { wide = null; return camera() }) }
     if (wide?.id) store.set('wideId', wide.id);
-    vid.removeAttribute('src'); vid.srcObject = stream; vid.loop = false; await vid.play(); store.set('cam', true); live('camera');
+    vid.removeAttribute('src'); vid.srcObject = stream; vid.loop = false; await vid.play(); store.set('cam', true); live('camera'); if (!store.get('tray', false)) card('mTip');
     const set = o => track()?.applyConstraints({ advanced: [o] }).catch(() => { }); if (able().focusMode?.includes('continuous')) await set({ focusMode: 'continuous' }); if (wide?.zoom) await set({ zoom: want ? wide.zoom : 1 });
     $('torch').setAttribute('aria-pressed', 'false'); tools(); const t = track(); if (t) t.onended = () => mode === 'camera' && closeCam();
   } catch (e) { quit(); if (mode === 'camera') closeCam(); say(e.name === 'NotFoundError' ? tr('找不到相機。請用有鏡頭的手機打開。') : no) }
 }
 $('lens').onclick = async () => { const b = $('lens'); b.disabled = true; store.set('wide', !store.get('wide', false)); b.setAttribute('aria-pressed', store.get('wide', false)); await openCam(); b.disabled = false };
-function live(m) { mode = m; cancelAnimationFrame(glide); lay(); setZoom(1, 0, 0); hist = []; times = []; tracks = []; view = null; best = null; wasStable = false; era++; oc.clearRect(0, 0, over.width, over.height); vid.hidden = m === 'demo'; if (m !== 'demo') drawLive(); warn(''); panel(); lay(); count(0, 'wait'); tools(); loop() }
+function live(m) { mode = m; cancelAnimationFrame(glide); lay(); setZoom(1, 0, 0); hist = []; sway = { n: 0, d: 0, at: [], till: 0 }; times = []; tracks = []; view = null; best = null; wasStable = false; era++; oc.clearRect(0, 0, over.width, over.height); vid.hidden = m === 'demo'; if (m !== 'demo') drawLive(); warn(''); panel(); lay(); count(0, 'wait'); tools(); loop() }
 function closeCam() { quit(); vid.pause(); vid.srcObject = null; $('torch').setAttribute('aria-pressed', 'false'); live('demo') }
 function panel() {
   card(''); const h = mode === 'hold', run = mode === 'camera'; $('mLive').hidden = h; $('mHold').hidden = !h; $('cam').hidden = run; $('hold').hidden = !run; $('again').hidden = !h; $('ke').hidden = !h; $('tag').hidden = mode !== 'demo';
   $('againt').textContent = !stream ? tr('返回') : way === 'photo' ? tr('重拍') : tr('繼續數'); $('log').hidden = h; $('holdt').textContent = way === 'photo' ? tr('拍照') : tr('定格'); $('wayp').setAttribute('aria-pressed', way === 'photo'); $('wayl').setAttribute('aria-pressed', way === 'live'); app.dataset.way = way; app.dataset.mode = aiming() ? 'aim' : mode; stage.dataset.state = h ? 'counting' : run ? 'live' : 'demo'; sums(); dispatchEvent(new Event('mode'));
 }
 function card(id) { // one question at a time; the keyboard may shrink the window, the picture stays as it is
-  for (const c of ['mGoal', 'mFix']) $(c).hidden = c !== id; $('veil').hidden = !id; app.style.height = id ? app.offsetHeight + 'px' : ''; if (!id) scrollTo(0, 0);
+  for (const c of ['mGoal', 'mFix', 'mTip']) $(c).hidden = c !== id; $('veil').hidden = !id; app.style.height = id && id !== 'mTip' ? app.offsetHeight + 'px' : ''; if (!id) scrollTo(0, 0);
 }
 $('cam').onclick = openCam;
 $('hold').onclick = () => vid.readyState >= 2 && hold(snap());
@@ -381,7 +383,11 @@ $('flag').onclick = $('line').onclick = () => { if ($('goalb').hidden) return; s
 const aim = n => { goal = n; store.set('goal', n || ''); $('goal').blur(); card(''); if (mode === 'hold') drawHold(); else if (aiming()) count(0, 'wait') };
 $('mGoal').onsubmit = e => { e.preventDefault(); const n = Math.round(+$('goal').value); aim(n > 0 && n < 1000 ? n : 0) };
 $('nogoal').onclick = () => aim(0);
-$('veil').onclick = () => { if (!$('mGoal').hidden) aim(goal) };
+$('veil').onclick = () => { if (!$('mGoal').hidden) aim(goal); else if (!$('mTip').hidden) tipped() };
+
+// ---------- the first time: not on a steel tray, its sides mirror the pills ----------
+const tipped = () => { store.set('tray', true); card('') };
+$('tipok').onclick = tipped; $('tray2').replaceChildren(...$('tray').cloneNode(true).childNodes);
 
 // ---------- 勘誤: send the untouched picture and the right count to the owner's cloud folder ----------
 // Nothing leaves the phone until 「送出」 is pressed. A report that cannot be sent waits in this browser and goes out later.
@@ -423,9 +429,9 @@ addEventListener('online', flush);
 // ---------- start ----------
 new ResizeObserver(fit).observe(stage); list();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'camera' && !resting) vid.play().catch(() => { }) });
-const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=26';
+const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=27';
 // for the phone shell: what the page is doing, and what its buttons do
-globalThis.counter = { get mode() { return mode }, open: openCam, close: closeCam, back() { if (!$('veil').hidden) { if ($('mFix').hidden) aim(goal); else closeFix('') } else if (!$('logp').hidden) $('unlog').click(); else if (mode === 'hold') resume(); else return false; return true }, look: hold };
+globalThis.counter = { get mode() { return mode }, open: openCam, close: closeCam, back() { if (!$('veil').hidden) { if (!$('mTip').hidden) tipped(); else if ($('mFix').hidden) aim(goal); else closeFix('') } else if (!$('logp').hidden) $('unlog').click(); else if (mode === 'hold') resume(); else return false; return true }, look: hold };
 panel();
 addEventListener('keydown', e => { if (e.key === 'Escape' && counter.back()) e.preventDefault() });
 async function begin() { // straight to the camera when that raises no surprise question

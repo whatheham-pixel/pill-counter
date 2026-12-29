@@ -25,6 +25,7 @@
 使用提醒：
 ・一次數一種藥，平鋪不要疊起來
 ・底色和藥丸要分得開，白色藥丸放深色底最準
+・不要放在鐵盤上數，盤邊會照出倒影，倒影也會被算進去
 ・數藥仔是輔助計數的工具，不是醫療器材，有可能數錯。請再由人核對一次，不要直接當作配藥或服藥的依據
 
 ## 商店文字（英文，1.1 版用）
@@ -52,6 +53,7 @@ Lay the pills flat, point the camera, and the count is there.
 Good to know:
 • Count one kind of pill at a time, laid flat, not stacked
 • Use a background that stands out. White pills count best on a dark one
+• Not on a steel tray: its sides mirror the pills, and the reflections get counted
 • Pill Counter is a counting aid, not a medical device, and it can be wrong. Have a person check the number. Do not dispense or take medicine by it alone.
 
 ## 商店文字（日文，1.1 版用）
@@ -79,6 +81,7 @@ Good to know:
 お使いのときは：
 ・1種類ずつ、重ならないように平らに並べてください
 ・薬と違う色の台に置いてください。白い薬は暗い色の台が最適です
+・金属トレイは避けてください。縁に映った薬まで数えてしまいます
 ・錠剤カウンターは数えるのを助ける道具で、医療機器ではありません。間違えることがあります。個数は必ず人が確認し、これだけを頼りに調剤や服薬をしないでください
 
 ## 商店文字（韓文，1.1 版用）
@@ -106,6 +109,7 @@ Good to know:
 사용할 때:
 ・한 번에 한 종류씩, 겹치지 않게 평평하게 놓으세요
 ・알약과 다른 색 바닥이 좋아요. 흰 알약은 어두운 바닥에서 가장 정확해요
+・금속 트레이는 피하세요. 테두리에 비친 알약까지 셀 수 있어요
 ・알약 세기는 개수 세기를 돕는 도구이며 의료기기가 아닙니다. 틀릴 수 있으니 반드시 사람이 다시 확인하고, 이것만 믿고 조제하거나 복용하지 마세요
 
 **這版更新了什麼**
