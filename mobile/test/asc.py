@@ -16,6 +16,7 @@ if sys.argv[1]=='prepare':
     L=[b for b in call('/v1/bundleIds?limit=200&filter[identifier]='+B)['data'] if b['attributes']['identifier']==B]
     if not L:L=[call('/v1/bundleIds',{'data':{'type':'bundleIds','attributes':{'identifier':B,'name':'Pill Counter','platform':'IOS'}}})['data']];print('identifier registered')
     out('TEAM_ID',L[0]['attributes']['seedId']);a=app();out('APP_ID',a);print('app record:',a or 'NOT CREATED YET in App Store Connect')
+if sys.argv[1]=='app':print(app())
 if sys.argv[1]=='finish':
     a=app();n=E['BUILD'];b=None
     for _ in range(60):
