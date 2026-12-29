@@ -11,9 +11,7 @@ let engine = null, busy = false, stream = null, demo = null, heldFrom = 'demo';
 let hist = [], times = [], ms = 0, wasStable = false, loopId = 0, era = 0, shape = ''; // era goes up when results still on their way no longer fit the picture
 let held = { img: null, dets: [], odd: [], live: 0, right: null, src: null, auto: null };
 let batches = store.get('batches', []);
-$('goal').value = store.get('goal', ''); $('sens').value = store.get('sens', 50);
-// slider 0..100 -> score threshold; 50 is the value tuned on test photos
-const thr = () => { const s = +$('sens').value / 100; return Math.exp(Math.log(TH) + (0.5 - s) * 2 * 1.1) };
+$('goal').value = store.get('goal', '');
 
 // ---------- geometry ----------
 // Everything is measured in stage widths: x runs 0..1, y runs 0..tall(). Pills, tracks and the zoom window share this unit.
@@ -63,7 +61,7 @@ const pxFor = (v, d, room) => Math.min(BMID / median(d.map(p => p[3])), Math.sqr
 // ---------- one product at a time: every pill in view must agree on size and colour ----------
 const heavy = l => { let h = 0; for (const v of l) h += v[1] / 2; for (const v of l.sort((a, b) => a[0] - b[0])) if ((h -= v[1]) <= 0) return v[0]; return l[l.length - 1][0] }; // weighted median
 function agree(c) { // c: candidates down to thr*LOW -> { keep, odd }
-  const t = thr(), T = Math.max(SURE, t), all = c.filter(p => p[5] >= T), area = p => p[2] * p[3];
+  const t = TH, T = Math.max(SURE, t), all = c.filter(p => p[5] >= T), area = p => p[2] * p[3];
   if (all.length < 3) return { keep: c.filter(p => p[5] >= t), odd: [] };
   // what is being counted is what the model is surest of, not what there is most of: a sheet of bubble wrap has hundreds of half-believed blobs
   const m = heavy(all.map(p => [area(p), p[5] ** 6])), near0 = all.filter(p => area(p) / m > FIT[0] && area(p) / m < FIT[1]), sure = near0.length < 3 ? all : near0, mid = l => [0, 1, 2].map(k => median(l.map(v => v[k])));
@@ -141,7 +139,7 @@ const room = () => rate ? Math.min(700e3, Math.max(90e3, rate * GOAL)) : 200e3; 
 async function tick(t) {
   if (mode === 'hold') return; if (mode === 'demo') drawDemo(t);
   if (!engine || busy || document.hidden || (mode !== 'demo' && vid.readyState < 2)) return;
-  busy = true; const at = era, cut = thr() * LOW;
+  busy = true; const at = era, cut = TH * LOW;
   try {
     const all = stageRect(), most = Math.sqrt(room() / all.h); turn++;
     if (!view) { // try a few zoom levels on the whole picture, keep the one the model is surest about
@@ -312,8 +310,6 @@ function list() {
   ul.replaceChildren(...recs.map((r, i) => { const li = document.createElement('li'), im = document.createElement('img'), d = document.createElement('div'), b = document.createElement('b'), s = document.createElement('small'), x = document.createElement('button'); if (/^data:image\/jpeg/.test(r.i)) im.src = r.i; im.alt = ''; b.textContent = r.n + ' 顆'; s.textContent = new Date(r.t).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + (r.g ? `・目標 ${r.g}` : ''); x.textContent = '刪除'; x.type = 'button'; x.setAttribute('aria-label', `刪除 ${b.textContent} 的紀錄`); x.onclick = () => { const a = store.get('recs', []); a.splice(i, 1); store.set('recs', a); list() }; d.append(b, s); li.append(im, d, x); return li }));
 }
 $('goal').oninput = () => { store.set('goal', $('goal').value); if (mode === 'hold') drawHold() };
-$('sens').oninput = () => store.set('sens', $('sens').value);
-$('sens').onchange = () => { if (mode === 'hold') hold(held.img, $('tag').textContent, held.src) };
 
 // ---------- 勘誤: send the untouched picture and the right count to the owner's cloud folder ----------
 // Nothing leaves the phone until 「送出」 is pressed. A report that cannot be sent waits in this browser and goes out later.
@@ -329,7 +325,7 @@ async function original() { // the picture without rings, and how to turn stage 
 }
 async function pack(right) { // one JPEG; the numbers and ring positions ride inside it as a JPEG comment
   const [c, to] = await original(), list = d => d.map(p => to(p).slice(0, 6).map(v => +v.toFixed(4)));
-  const note = { v: 5, app: held.auto.dets.length, right, how: held.how, live: held.live, sens: +$('sens').value, size: [c.width, c.height], dets: list(held.auto.dets), odd: list(held.auto.odd) };
+  const note = { v: 6, app: held.auto.dets.length, right, how: held.how, live: held.live, size: [c.width, c.height], dets: list(held.auto.dets), odd: list(held.auto.odd) };
   const j = new Uint8Array(await (await new Promise(r => c.toBlob(r, 'image/jpeg', .92))).arrayBuffer()), t = new TextEncoder().encode('PILLFIX ' + JSON.stringify(note)).slice(0, 65000);
   const at = j[2] === 255 && j[3] === 224 ? 4 + j[4] * 256 + j[5] : 2, n = t.length + 2, o = new Uint8Array(j.length + n + 2);
   o.set(j.subarray(0, at)); o.set([255, 254, n >> 8, n & 255], at); o.set(t, at + 4); o.set(j.subarray(at), at + n + 2);
@@ -369,6 +365,6 @@ addEventListener('online', flush);
 // ---------- start ----------
 new ResizeObserver(fit).observe(stage); sums(); list();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'camera') vid.play().catch(() => { }) });
-const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=15';
+const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=16';
 flush(); startEngine().then(e => { engine = e; $('cam').disabled = false; $('perf').textContent = '模型就緒'; loop() }, e => { $('perf').textContent = '無法啟動'; $('st').textContent = '無法辨識'; say('這個瀏覽器太舊，跑不動辨識模型。請更新系統或改用新版的 Chrome、Safari。（' + e.message + '）') });
 }

@@ -78,11 +78,10 @@ button{cursor:pointer;touch-action:manipulation}
 .b input{position:absolute;opacity:0;width:1px;height:1px}
 .b:focus-within{outline:3px solid #fff;outline-offset:2px}
 .msg{margin:12px 0 0;background:var(--deep);border-radius:16px;padding:12px 16px;font-size:15px}
-.set{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:18px}
-.set label{font-size:14px;color:var(--soft);display:block;margin-bottom:4px}
-.set input[type=number]{width:100%;height:48px;border-radius:24px;border:0;background:var(--deep);color:#fff;font:500 20px var(--num);padding:0 18px}
+.set{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:18px}
+.set label{font-size:16px;color:var(--soft)}
+.set input[type=number]{width:min(50%,180px);height:48px;border-radius:24px;border:0;background:var(--deep);color:#fff;font:500 20px var(--num);padding:0 18px}
 .set input[type=number]::placeholder{color:#a9baf0;font:16px var(--sans)}
-.set input[type=range]{width:100%;height:48px;margin:0;accent-color:#fff}
 .sum{display:flex;align-items:center;gap:10px;margin-top:16px;background:var(--deep);border-radius:24px;padding:8px 8px 8px 18px}
 .sum p{margin:0;flex:1;font-size:15px;overflow-wrap:anywhere}.sum b{font:600 22px var(--num)}
 .sum button{border:0;background:#ffffff24;color:#fff;border-radius:20px;min-height:44px;padding:0 16px}
@@ -106,10 +105,7 @@ button{cursor:pointer;touch-action:manipulation}
 </form>
 <p class="msg" id="msg" role="status" hidden></p>
 <div class="sum" id="sum" hidden><p id="sumt"></p><button type="button" id="clr">清除</button></div>
-<div class="set">
-<div><label for="goal">目標顆數（可不填）</label><input type="number" id="goal" inputmode="numeric" min="0" max="999" placeholder="例如 28"></div>
-<div><label for="sens">靈敏度</label><input type="range" id="sens" min="0" max="100" value="50"></div>
-</div>
+<div class="set"><label for="goal">目標顆數（可不填）</label><input type="number" id="goal" inputmode="numeric" min="0" max="999" placeholder="例如 28"></div>
 </section>
 </div>
 </main>
@@ -137,8 +133,8 @@ button{cursor:pointer;touch-action:manipulation}
 </ul></div>
 <p class="care">影像在你的裝置上運算，不會上傳；只有按「勘誤」並送出時，才會上傳那一張照片和正確顆數，用來改進辨識。這是原型，數量請務必再由人核對一次，不要直接當作配藥或服藥的依據。<a href="https://whatheham-pixel.github.io/pill-counter/privacy.html" target="_blank" rel="noopener">隱私說明與聯絡方式</a></p>
 </div></section>
-<script src="engine.js?v=15"></script>
-<script src="model.js?v=15"></script>
-<script src="app.js?v=15"></script>
+<script src="engine.js?v=16"></script>
+<script src="model.js?v=16"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>
