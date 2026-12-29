@@ -1,6 +1,6 @@
 {
 const $ = id => document.getElementById(id);
-const stage = $('stage'), pic = $('pic'), vid = $('vid'), over = $('over');
+const app = $('app'), stage = $('stage'), film = $('film'), pic = $('pic'), vid = $('vid'), over = $('over');
 const pc = pic.getContext('2d'), oc = over.getContext('2d');
 const grab = document.createElement('canvas'), gc = grab.getContext('2d', { willReadFrequently: true });
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('pill.' + k)) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem('pill.' + k, JSON.stringify(v)); return true } catch { return false } } };
@@ -11,18 +11,22 @@ let engine = null, busy = false, stream = null, demo = null;
 let hist = [], times = [], ms = 0, wasStable = false, loopId = 0, era = 0, shape = ''; // era goes up when results still on their way no longer fit the picture
 let held = { img: null, dets: [], odd: [], live: 0, right: null, src: null, auto: null };
 let batches = store.get('batches', []);
-$('goal').value = store.get('goal', '');
+let goal = +store.get('goal', '') || 0, resting = false; // resting: the records page covers the camera
 
 // ---------- geometry ----------
 // Everything is measured in stage widths: x runs 0..1, y runs 0..tall(). Pills, tracks and the zoom window share this unit.
-const box = () => [stage.clientWidth, stage.clientHeight], tall = () => stage.clientHeight / Math.max(1, stage.clientWidth);
+const box = () => [film.clientWidth, film.clientHeight], tall = () => film.clientHeight / Math.max(1, film.clientWidth);
 function cover(sw, sh) { const [w, h] = box(), k = Math.max(w / sw, h / sh); return [(sw - w / k) / 2, (sh - h / k) / 2, w / k, h / k] }
 function source(g, px = 1e9) { // draw what the stage shows, in stage units; px: pixels per stage width that are needed
   if (mode === 'demo' || mode === 'camera' && px <= pic.width) g.drawImage(pic, 0, 0, 1, tall()); // the camera frame is already on the stage: drawing the big one twice makes phones stutter
   else if (mode === 'hold') g.drawImage(held.img, 0, 0, 1, held.img.height / held.img.width);
   else g.drawImage(vid, ...cover(vid.videoWidth, vid.videoHeight), 0, 0, 1, tall());
 }
-function fit() { if (mode === 'hold') { setZoom(zoom.k, zoom.x, zoom.y); drawHold() } else if (mode === 'demo') drawDemo(performance.now()) }
+function lay() { // a frozen picture keeps its own shape, whatever happens to the space around it
+  const W = stage.clientWidth, H = stage.clientHeight, q = mode === 'hold' && held.img ? held.img.height / held.img.width : 0, w = q ? Math.min(W, H / q) : 0;
+  film.style.cssText = q ? `left:${(W - w) / 2}px;top:${(H - w * q) / 2}px;width:${w}px;height:${w * q}px;right:auto;bottom:auto` : '';
+}
+function fit() { lay(); if (mode === 'hold') { setZoom(zoom.k, zoom.x, zoom.y); drawHold() } else if (mode === 'demo') drawDemo(performance.now()) }
 
 // ---------- sources ----------
 function drawDemo(t) {
@@ -34,7 +38,7 @@ function drawDemo(t) {
   pc.drawImage(demo, x, y, sw, sh, 0, 0, pic.width, pic.height);
 }
 function drawLive() { // iPhones can show a camera picture that has just turned at the wrong size, so the frame is drawn here, exactly as it is counted
-  if (vid.readyState < 2 || !vid.videoWidth) return; const d = Math.min(2, devicePixelRatio || 1), [w, h] = box(), now = vid.videoWidth + 'x' + vid.videoHeight;
+  if (vid.readyState < 2 || !vid.videoWidth) return; const d = Math.min(2, devicePixelRatio || 1), [w, h] = box(), now = vid.videoWidth + 'x' + vid.videoHeight + ' ' + w + 'x' + h;
   if (now !== shape) { shape = now; era++; tracks = []; view = null; best = null; hist = [] } // turned: rings of the old picture mean nothing on the new one
   if (pic.width !== Math.round(w * d) || pic.height !== Math.round(h * d)) { pic.width = Math.round(w * d); pic.height = Math.round(h * d) }
   pc.setTransform(pic.width, 0, 0, pic.width, 0, 0); source(pc); pc.setTransform(1, 0, 0, 1, 0, 0); drawn.push(performance.now()); while (drawn.length > 40) drawn.shift();
@@ -150,7 +154,7 @@ function follow(n, v) { // pills found in window v -> all tracked pills with ste
 let view = null, rate = 0, turn = 0, best = null, lost = 0, moved = 0, began = 0, drawn = [], told = 0; // view: the zoomed window; null while searching for the right zoom
 const room = () => rate ? Math.min(700e3, Math.max(90e3, rate * GOAL)) : 200e3; // pixels this phone can read in GOAL milliseconds
 async function tick(t) {
-  if (mode === 'hold') return; if (mode === 'demo') drawDemo(t);
+  if (mode === 'hold' || resting) return; if (mode === 'demo') drawDemo(t);
   if (!engine || busy || document.hidden || (mode !== 'demo' && vid.readyState < 2)) return;
   if (wasStable && mode === 'camera' && t - moved > 1200 && t - began < 90) return; // nothing moves: rest between looks, so the phone stays cool
   busy = true; began = t; const low = TH * LOW, key = loopId + mode + shape;
@@ -176,7 +180,7 @@ async function tick(t) {
 }
 function loop() {
   const id = ++loopId;
-  const step = t => { if (id !== loopId) return; if (mode === 'camera') drawLive(); tick(t); next() };
+  const step = t => { if (id !== loopId) return; if (mode === 'camera' && !resting) drawLive(); tick(t); next() };
   const next = () => { if (mode === 'camera' && vid.requestVideoFrameCallback && !vid.paused) { let done = false; const go = t => { if (!done) { done = true; step(t) } }; vid.requestVideoFrameCallback(go); setTimeout(() => go(performance.now()), 120) } else requestAnimationFrame(step) };
   next();
 }
@@ -189,30 +193,29 @@ function show(d, odd) {
   warn(near && mode !== 'demo' ? '有藥丸太靠近邊緣，請讓全部都在畫面裡' : ''); paint(d, false, odd);
 }
 function count(n, s) {
-  if ($('num').textContent !== '' + n) { $('num').textContent = n; $('num').classList.toggle('long', n > 99) }
-  const g = mode === 'demo' ? 0 : +$('goal').value || 0, sd = $('side'); let a, b, c = '';
-  if (g) { a = n === g ? '剛好' : n < g ? `還差 ${g - n} 顆` : `多了 ${n - g} 顆`; b = s === 'wait' ? `目標 ${g}・確認中` : `目標 ${g} 顆`; c = s === 'wait' ? '' : n === g ? 'ok' : 'bad' }
-  else if (s === 'hold') { a = '共 ' + n + ' 顆'; b = held.right != null ? '已勘誤' : '定格，可放大核對'; c = 'ok' }
-  else { a = s === 'ok' ? '數量穩定' : '確認中'; b = s === 'ok' ? '可以定格核對' : '請稍微拿穩'; c = s }
-  if ($('st').textContent !== a) $('st').textContent = a; if ($('st2').textContent !== b) $('st2').textContent = b; if (sd.className !== 's ' + c) sd.className = 's ' + c;
+  const num = $('num'); if (num.textContent !== '' + n) num.textContent = n;
+  const g = mode === 'demo' ? 0 : goal, look = s === 'wait' ? 'wait' : g && n === g ? 'even' : 'ok'; if (num.dataset.s !== look) num.dataset.s = look;
+  const a = mode === 'demo' ? '這是示範，按「數藥」開始' : g ? n === g ? '剛好' : n < g ? `還差 ${g - n} 顆` : `多了 ${n - g} 顆` : s === 'hold' ? held.right != null ? '已回報，謝謝' : '兩指放大，看看有沒有漏掉' : s === 'ok' ? '數量穩定' : '確認中，請拿穩';
+  if ($('st').textContent !== a) $('st').textContent = a;
+  const b = g ? `目標 ${g}` : '設目標', t = $('goalt'); if (t.textContent !== b) t.textContent = b; $('goalb').classList.toggle('on', !!g); $('goalb').hidden = mode === 'demo' || !g && s === 'hold';
 }
 function warn(t) { const w = $('warn'); w.hidden = !t; if (t && w.textContent !== t) w.textContent = t }
-function say(t) { $('msg').hidden = !t; $('msg').textContent = t || '' }
+let quiet = 0; function say(t, ms) { clearTimeout(quiet); $('msg').hidden = !t; $('msg').textContent = t || ''; if (t && ms) quiet = setTimeout(() => say(''), ms) }
 
 // ---------- drawing ----------
 function paint(d, numbers, odd = []) {
   const s = Math.min(numbers ? 3 : 2, devicePixelRatio || 1), [bw, bh] = box(); if (over.width !== Math.round(bw * s) || over.height !== Math.round(bh * s)) { over.width = Math.round(bw * s); over.height = Math.round(bh * s) } // live rings: fewer pixels to fill
-  const W = over.width, H = over.height, dp = W / Math.max(1, stage.clientWidth), kx = W * zoom.k, ky = kx, ox = zoom.x * dp, oy = zoom.y * dp; oc.clearRect(0, 0, W, H);
+  const W = over.width, H = over.height, dp = W / Math.max(1, bw), kx = W * zoom.k, ky = kx, ox = zoom.x * dp, oy = zoom.y * dp; oc.clearRect(0, 0, W, H);
   oc.textAlign = 'center'; oc.textBaseline = 'middle';
-  oc.setLineDash([6 * dp, 5 * dp]); for (const p of odd) { oc.beginPath(); oc.ellipse(p[0] * kx + ox, p[1] * ky + oy, p[2] * kx, p[3] * ky, p[4], 0, 7); oc.lineWidth = 4.5 * dp; oc.strokeStyle = '#0b1f66b0'; oc.stroke(); oc.lineWidth = 2.4 * dp; oc.strokeStyle = '#ffd9d4'; oc.stroke() } oc.setLineDash([]);
+  oc.setLineDash([6 * dp, 5 * dp]); for (const p of odd) { oc.beginPath(); oc.ellipse(p[0] * kx + ox, p[1] * ky + oy, p[2] * kx, p[3] * ky, p[4], 0, 7); oc.lineWidth = 4.5 * dp; oc.strokeStyle = '#fff'; oc.stroke(); oc.lineWidth = 2.4 * dp; oc.strokeStyle = '#d9480f'; oc.stroke() } oc.setLineDash([]);
   d.forEach((p, i) => {
-    const x = p[0] * kx + ox, y = p[1] * ky + oy, a = p[2] * kx * 1.06, b = p[3] * ky * 1.06, unsure = p[5] < SURE;
-    oc.beginPath(); oc.ellipse(x, y, a, b, p[4], 0, 7); oc.lineWidth = 4.5 * dp; oc.strokeStyle = '#0b1f66b0'; oc.stroke(); oc.lineWidth = 2.2 * dp; oc.strokeStyle = unsure && numbers ? '#ff4a38' : '#fff'; oc.stroke();
-    if (!numbers) { oc.beginPath(); oc.arc(x, y, Math.min(4 * dp, b * .4), 0, 7); oc.fillStyle = '#f0402f'; oc.fill(); return }
-    const ten = (i + 1) % 10 === 0; if (b < 8.5 * dp && !ten) { oc.beginPath(); oc.arc(x, y, Math.min(3 * dp, b * .4), 0, 7); oc.fillStyle = '#0b1f66'; oc.fill(); return } // crowded: number every tenth pill only
-    const f = Math.max(8.5 * dp, Math.min(15 * dp, b * .95)), r = f * (i > 98 ? 1.05 : .82);
-    oc.beginPath(); oc.arc(x, y, r, 0, 7); oc.fillStyle = ten ? '#f0402f' : '#0b1f66d9'; oc.fill();
-    oc.fillStyle = '#fff'; oc.font = `600 ${f}px Rubik, sans-serif`; oc.fillText(i + 1, x, y + f * .06);
+    const x = p[0] * kx + ox, y = p[1] * ky + oy, a = p[2] * kx * 1.06, b = p[3] * ky * 1.06, unsure = p[5] < SURE, tint = unsure && numbers ? '#d9480f' : '#1d6fe0', small = numbers && b < 10 * dp;
+    if (!small || unsure) { oc.beginPath(); oc.ellipse(x, y, a, b, p[4], 0, 7); oc.lineWidth = 4.2 * dp; oc.strokeStyle = '#fff'; oc.stroke(); oc.lineWidth = 2.2 * dp; oc.strokeStyle = tint; oc.stroke() }
+    if (!numbers) return;
+    const ten = (i + 1) % 10 === 0, tiny = b < 6.4 * dp && !ten; // crowded with very small pills: a dot on each, a number on every tenth
+    const f = Math.max(8.8 * dp, Math.min(15 * dp, b * .95)), r = tiny ? Math.min(3 * dp, b * .5) : f * (i > 98 ? 1.05 : .84);
+    oc.beginPath(); oc.arc(x, y, r + (small ? 1.1 * dp : 0), 0, 7); oc.fillStyle = small ? '#fff' : tint; oc.fill(); oc.beginPath(); oc.arc(x, y, r, 0, 7); oc.fillStyle = ten ? '#10233f' : tint; oc.fill(); if (tiny) return;
+    oc.fillStyle = '#fff'; oc.font = `700 ${f}px Overpass, sans-serif`; oc.fillText(i + 1, x, y + f * .1);
   });
 }
 function order(d) { // reading order in rows, so numbers are easy to follow
@@ -227,7 +230,7 @@ function setZoom(k, x, y) {
   const [w, h] = box(); k = Math.min(8, Math.max(1, k)); if (k < 1.02) k = 1;
   zoom.k = k; zoom.x = Math.min(0, Math.max(w - w * k, x)); zoom.y = Math.min(0, Math.max(h - h * k, y));
   pic.style.transform = k === 1 ? '' : `translate(${zoom.x}px,${zoom.y}px) scale(${k})`; over.style.touchAction = k === 1 ? '' : 'none';
-  $('zoom').textContent = k === 1 ? '放大' : '還原'; $('zoom').hidden = mode !== 'hold'; if (mode === 'hold') paint(held.dets, true, held.odd);
+  $('zoomt').textContent = k === 1 ? '放大' : '還原'; $('zoom').hidden = mode !== 'hold'; if (mode === 'hold') paint(held.dets, true, held.odd);
 }
 const zoomAt = (k, cx, cy, px = cx, py = cy) => { k = Math.min(8, Math.max(1, k)); setZoom(k, px - (cx - zoom.x) / zoom.k * k, py - (cy - zoom.y) / zoom.k * k) }; // the point under (cx, cy) moves to (px, py)
 $('zoom').onclick = () => {
@@ -239,7 +242,7 @@ $('zoom').onclick = () => {
   let last = null; const spot = e => { const r = over.getBoundingClientRect(), t = [...e.touches].slice(0, 2).map(q => [q.clientX - r.left, q.clientY - r.top]); return t.length > 1 ? { n: 2, x: (t[0][0] + t[1][0]) / 2, y: (t[0][1] + t[1][1]) / 2, d: Math.hypot(t[0][0] - t[1][0], t[0][1] - t[1][1]) || 1 } : t.length ? { n: 1, x: t[0][0], y: t[0][1], d: 1 } : null };
   over.addEventListener('touchstart', e => { if (mode !== 'hold') return; if (e.touches.length > 1) e.preventDefault(); cancelAnimationFrame(glide); last = spot(e) }, { passive: false });
   over.addEventListener('touchmove', e => {
-    if (mode !== 'hold' || !last) return; const s = spot(e); if (s.n === 1 && zoom.k === 1) return; // one finger on an unzoomed picture scrolls the page
+    if (mode !== 'hold' || !last) return; const s = spot(e); if (s.n === 1 && zoom.k === 1) return;
     if (e.cancelable) e.preventDefault(); if (s.n !== last.n) { last = s; return }
     zoomAt(zoom.k * s.d / last.d, last.x, last.y, s.x, s.y); last = s;
   }, { passive: false });
@@ -264,16 +267,16 @@ function merge(L) { // the same pill in several looks: scores average, a look th
 }
 const total = () => held.right ?? held.dets.length;
 async function hold(img, label, src = null) {
-  if (!engine) return; const from = mode; held = { img, dets: [], odd: [], live: from === 'hold' || !hist.length ? null : median(hist.slice(-9)), right: null, src, auto: null, how: from === 'hold' ? held.how : src ? 'photo' : from }; $('fix').disabled = true;
+  if (!engine) return; const from = mode; held = { img, dets: [], odd: [], live: from === 'hold' || !hist.length ? null : median(hist.slice(-9)), right: null, src, auto: null, how: from === 'hold' ? held.how : src ? 'photo' : from }; for (const b of ['fix', 'addb', 'save']) $(b).disabled = true;
   mode = 'hold'; loopId++; era++; vid.pause();
-  pic.width = img.width; pic.height = img.height; pc.drawImage(img, 0, 0); vid.hidden = true; oc.clearRect(0, 0, over.width, over.height);
-  $('tag').textContent = label; $('tag').classList.remove('live'); tools(); warn(''); say(''); panel(); if (from !== 'hold') setZoom(1, 0, 0);
+  pic.width = img.width; pic.height = img.height; pc.drawImage(img, 0, 0); vid.hidden = true; lay(); oc.clearRect(0, 0, over.width, over.height); $('num').dataset.s = 'wait'; $('st').textContent = '再仔細數一次…';
+  $('tag').textContent = label; tools(); warn(''); say(''); panel(); if (!held.live) $('num').textContent = '0'; if (from !== 'hold') setZoom(1, 0, 0);
   while (busy) await new Promise(r => setTimeout(r, 8));
-  busy = true; try { const r = await careful(); held.dets = order(r.keep); held.odd = r.odd; held.auto = { dets: held.dets, odd: held.odd }; $('fix').disabled = false } catch (e) { say('辨識中斷了：' + e.message) } busy = false; if (mode !== 'hold') return;
-  const n = held.dets.length; if (held.odd.length) warn(`有 ${held.odd.length} 個沒算進去（虛線：大小、顏色不同或疑似重疊），實際有的話請按「勘誤」`); else if (held.live != null && held.live !== n) warn(`即時看到 ${held.live} 顆，定格算出 ${n} 顆，請仔細核對`);
-  drawHold();
+  busy = true; try { const r = await careful(); held.dets = order(r.keep); held.odd = r.odd; held.auto = { dets: held.dets, odd: held.odd }; for (const b of ['fix', 'addb', 'save']) $(b).disabled = false } catch (e) { say('辨識中斷了：' + e.message) } busy = false; if (mode !== 'hold') return;
+  const n = held.dets.length; if (held.odd.length) warn(`有 ${held.odd.length} 個沒算進去（虛線：大小、顏色不同或疑似重疊），實際有的話請按「數錯了」`); else if (held.live != null && held.live !== n) warn(`即時看到 ${held.live} 顆，定格算出 ${n} 顆，請仔細核對`);
+  stage.dataset.state = 'held'; drawHold();
 }
-function drawHold() { paint(held.dets, true, held.odd); count(total(), 'hold') }
+function drawHold() { paint(held.dets, true, held.odd); count(total(), 'hold'); sums() }
 function snap() { // copy what the stage shows now
   const [w, h] = box(), c = document.createElement('canvas'); let k;
   if (mode === 'demo') { k = Math.min(1, 1280 / Math.max(pic.width, pic.height)); c.width = pic.width * k; c.height = pic.height * k; c.getContext('2d').drawImage(pic, 0, 0, c.width, c.height); return c }
@@ -293,52 +296,74 @@ async function findWide() { // lens names can be read only after the camera has 
 function tools() { $('torch').hidden = mode !== 'camera' || !able().torch; $('lens').hidden = mode !== 'camera' || !wide; $('lens').setAttribute('aria-pressed', !!wide && store.get('wide', false)) }
 async function openCam() {
   say('');
-  const no = self === top ? '相機沒有開啟。請在瀏覽器裡允許這個網站使用相機，再按一次；或按「拍照」，拍好就會數。' : '這裡沒辦法直接開鏡頭。請用手機的 Safari 或 Chrome 打開這一頁並允許相機；或按「拍照」，拍好就會數。';
+  const no = self === top ? '相機沒有開啟。請在瀏覽器裡允許這個網站使用相機，再按一次；也可以按「選照片」。' : '這裡沒辦法直接開鏡頭。請用手機的 Safari 或 Chrome 打開這一頁並允許相機；也可以按「選照片」。';
   if (!navigator.mediaDevices?.getUserMedia) return say(no);
   try {
     const want = store.get('wide', false), id = want && store.get('wideId', ''); quit();
     if (id) stream = await camera(id).catch(() => null); stream ??= await camera(); wide = await findWide();
     if (want && wide?.id && track().getSettings?.().deviceId !== wide.id) { quit(); stream = await camera(wide.id).catch(() => { wide = null; return camera() }) }
     if (wide?.id) store.set('wideId', wide.id);
-    vid.removeAttribute('src'); vid.srcObject = stream; vid.loop = false; await vid.play(); live('camera', '即時數藥');
+    vid.removeAttribute('src'); vid.srcObject = stream; vid.loop = false; await vid.play(); store.set('cam', true); live('camera', '即時數藥');
     const set = o => track()?.applyConstraints({ advanced: [o] }).catch(() => { }); if (able().focusMode?.includes('continuous')) await set({ focusMode: 'continuous' }); if (wide?.zoom) await set({ zoom: want ? wide.zoom : 1 });
     $('torch').setAttribute('aria-pressed', 'false'); tools(); const t = track(); if (t) t.onended = () => mode === 'camera' && closeCam();
   } catch (e) { quit(); if (mode === 'camera') closeCam(); say(e.name === 'NotFoundError' ? '找不到相機。可以改用「選照片」。' : no) }
 }
 $('lens').onclick = async () => { const b = $('lens'); b.disabled = true; store.set('wide', !store.get('wide', false)); b.setAttribute('aria-pressed', store.get('wide', false)); await openCam(); b.disabled = false };
-function live(m, label) { mode = m; cancelAnimationFrame(glide); setZoom(1, 0, 0); hist = []; times = []; tracks = []; view = null; best = null; wasStable = false; era++; vid.hidden = m === 'demo'; if (m !== 'demo') drawLive(); $('tag').textContent = label; $('tag').classList.toggle('live', m === 'camera'); warn(''); count(0, 'wait'); panel(); tools(); loop() }
+function live(m, label) { mode = m; cancelAnimationFrame(glide); lay(); setZoom(1, 0, 0); hist = []; times = []; tracks = []; view = null; best = null; wasStable = false; era++; vid.hidden = m === 'demo'; if (m !== 'demo') drawLive(); $('tag').textContent = label; warn(''); panel(); lay(); count(0, 'wait'); tools(); loop() }
 function closeCam() { quit(); vid.pause(); vid.srcObject = null; $('torch').setAttribute('aria-pressed', 'false'); live('demo', '示範畫面') }
 function panel() {
-  $('mFix').hidden = true; const h = mode === 'hold', run = mode === 'camera'; $('mLive').hidden = h; $('mHold').hidden = !h; $('cam').hidden = run; $('hold').hidden = !run; $('stop').hidden = !run; $('lp').hidden = $('lg').hidden = run;
-  $('again').textContent = stream ? '繼續即時數藥' : '重新開始';
+  card(''); const h = mode === 'hold', run = mode === 'camera'; $('mLive').hidden = h; $('mHold').hidden = !h; $('cam').hidden = run; $('hold').hidden = !run; $('again').hidden = !h; $('ke').hidden = !h; $('tag').hidden = mode !== 'demo';
+  $('againt').textContent = stream ? '繼續數' : '返回'; stage.dataset.state = h ? 'counting' : run ? 'live' : 'demo'; sums(); dispatchEvent(new Event('mode'));
 }
-$('cam').onclick = openCam; $('stop').onclick = closeCam;
+function card(id) { // one question at a time; the keyboard may shrink the window, the picture stays as it is
+  for (const c of ['mGoal', 'mFix']) $(c).hidden = c !== id; $('veil').hidden = !id; app.style.height = id ? app.offsetHeight + 'px' : ''; if (!id) scrollTo(0, 0);
+}
+$('cam').onclick = openCam;
 $('hold').onclick = () => vid.readyState >= 2 && hold(snap(), '定格');
-$('again').onclick = () => { say(''); if (stream && !stream.active) { stream = null; openCam() } else if (stream) { vid.play(); live('camera', '即時數藥') } else live('demo', '示範畫面') };
+function resume() { say(''); if (stream && !stream.active) { stream = null; openCam() } else if (stream) { vid.play(); live('camera', '即時數藥') } else live('demo', '示範畫面') }
+$('again').onclick = resume;
 $('torch').onclick = async () => { const on = $('torch').getAttribute('aria-pressed') !== 'true'; try { await stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: on }] }); $('torch').setAttribute('aria-pressed', on) } catch { $('torch').hidden = true } };
-$('fp').onchange = $('fg').onchange = async e => {
+$('fp').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return; say('');
   try {
-    const b = await createImageBitmap(f, { imageOrientation: 'from-image' }), [w, h] = box(), k = Math.min(1, 2200 / Math.max(b.width, b.height)), iw = b.width * k, ih = b.height * k, s = Math.max(iw / w, ih / h), c = document.createElement('canvas');
-    c.width = Math.round(w * s); c.height = Math.round(h * s); const g = c.getContext('2d'); g.fillStyle = '#0f37ab'; g.fillRect(0, 0, c.width, c.height); g.drawImage(b, (c.width - iw) / 2, (c.height - ih) / 2, iw, ih); hist = []; hold(c, '照片', { file: f, x: (c.width - iw) / 2 / c.width, y: (c.height - ih) / 2 / c.width, w: iw / c.width });
+    const b = await createImageBitmap(f, { imageOrientation: 'from-image' }), k = Math.min(1, 2200 / Math.max(b.width, b.height)), c = document.createElement('canvas');
+    c.width = Math.round(b.width * k); c.height = Math.round(b.height * k); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); b.close?.(); hist = []; hold(c, '照片', { file: f, x: 0, y: 0, w: 1 });
   } catch { say('這張照片打不開，請換一張 JPG 或 PNG。') }
 };
 
 // ---------- totals, records ----------
-function sums() { $('sum').hidden = !batches.length; const t = batches.reduce((a, b) => a + b, 0), p = $('sumt'); p.textContent = `累計 ${batches.length} 批：${batches.join(' + ')} = `; const b = document.createElement('b'); b.textContent = t; p.append(b); store.set('batches', batches) }
-$('addb').onclick = () => { batches.push(total()); sums(); $('again').click() };
+function sums() { // batches counted one after another; while one is frozen, say what it would add up to
+  const k = batches.length, t = batches.reduce((a, b) => a + b, 0), p = $('sumt'), b = document.createElement('b'), h = mode === 'hold' && stage.dataset.state === 'held'; $('sum').hidden = !k; store.set('batches', batches); if (!k) return;
+  b.textContent = h ? t + total() : t; p.replaceChildren(h ? `前 ${k} 批 ${t} 顆，加這批共 ` : `累計 ${k} 批，共 `, b, ' 顆');
+}
+$('addb').onclick = () => { batches.push(total()); resume() };
 $('clr').onclick = () => { batches = []; sums() };
 $('save').onclick = () => {
-  const c = document.createElement('canvas'), k = 320 / Math.max(held.img.width, held.img.height); c.width = held.img.width * k; c.height = held.img.height * k; const g = c.getContext('2d'); g.drawImage(held.img, 0, 0, c.width, c.height); g.drawImage(over, 0, 0, c.width, c.height);
-  const recs = store.get('recs', []); recs.unshift({ t: Date.now(), n: total(), g: +$('goal').value || 0, i: c.toDataURL('image/jpeg', .7) });
+  setZoom(1, 0, 0); const c = document.createElement('canvas'), k = 320 / Math.max(held.img.width, held.img.height); c.width = held.img.width * k; c.height = held.img.height * k; const g = c.getContext('2d'); g.drawImage(held.img, 0, 0, c.width, c.height); g.drawImage(over, 0, 0, c.width, c.height);
+  const all = [...batches, total()], n = all.reduce((a, b) => a + b, 0), recs = store.get('recs', []); recs.unshift({ t: Date.now(), n, g: goal, m: all.length > 1 ? `累計 ${all.length} 批，${all.join('＋')}` : '', i: c.toDataURL('image/jpeg', .7) });
   while (recs.length > 60) recs.pop(); let ok = store.set('recs', recs); while (!ok && recs.length > 1) { recs.pop(); ok = store.set('recs', recs) }
-  say(ok ? `已儲存 ${total()} 顆。` : '這個瀏覽器不讓網頁存資料，紀錄沒有存下來。'); list();
+  if (ok) batches = []; list(); resume(); say(ok ? `已儲存 ${n} 顆` : '這個瀏覽器不讓網頁存資料，紀錄沒有存下來。', ok ? 3000 : 0);
 };
 function list() {
-  const recs = store.get('recs', []), ul = $('list'); $('none').hidden = !!recs.length;
-  ul.replaceChildren(...recs.map((r, i) => { const li = document.createElement('li'), im = document.createElement('img'), d = document.createElement('div'), b = document.createElement('b'), s = document.createElement('small'), x = document.createElement('button'); if (/^data:image\/jpeg/.test(r.i)) im.src = r.i; im.alt = ''; b.textContent = r.n + ' 顆'; s.textContent = new Date(r.t).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + (r.g ? `・目標 ${r.g}` : ''); x.textContent = '刪除'; x.type = 'button'; x.setAttribute('aria-label', `刪除 ${b.textContent} 的紀錄`); x.onclick = () => { const a = store.get('recs', []); a.splice(i, 1); store.set('recs', a); list() }; d.append(b, s); li.append(im, d, x); return li }));
+  const recs = store.get('recs', []), el = (t, x) => { const e = document.createElement(t); if (x != null) e.textContent = x; return e }, day = t => new Date(t).toDateString(), out = []; let ul, last = ''; $('none').hidden = !!recs.length;
+  recs.forEach((r, i) => {
+    if (day(r.t) !== last) { last = day(r.t); const d = new Date(r.t); out.push(el('h2', last === day(Date.now()) ? '今天' : last === day(Date.now() - 864e5) ? '昨天' : `${d.getMonth() + 1} 月 ${d.getDate()} 日`), ul = el('ul')); ul.className = 'set' }
+    const li = el('li'), im = el('img'), d = el('div'), x = el('button', '刪除'), note = r.m || (r.g ? `目標 ${r.g}` : ''); if (/^data:image\/jpeg/.test(r.i)) im.src = r.i; im.alt = '';
+    d.append(el('span', new Date(r.t).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false }))); if (note) d.append(el('small', note));
+    x.type = 'button'; x.setAttribute('aria-label', `刪除 ${r.n} 顆的紀錄`); x.onclick = () => { const a = store.get('recs', []); a.splice(i, 1); store.set('recs', a); list() }; li.append(el('b', r.n), d, im, x); ul.append(li);
+  });
+  $('list').replaceChildren(...out);
 }
-$('goal').oninput = () => { store.set('goal', $('goal').value); if (mode === 'hold') drawHold() };
+$('log').onclick = () => { resting = true; vid.pause(); list(); $('logp').hidden = false; $('logp').scrollTop = 0 };
+$('unlog').onclick = () => { $('logp').hidden = true; resting = false; if (mode === 'camera') resume(); else if (mode === 'demo' && engine) openCam() };
+
+// ---------- target ----------
+$('line').onclick = () => { if ($('goalb').hidden) return; say(''); // the whole line, because the words in front of the button keep changing length
+  card('mGoal'); $('goal').value = goal || ''; $('goal').focus() };
+const aim = n => { goal = n; store.set('goal', n || ''); $('goal').blur(); card(''); if (mode === 'hold') drawHold() };
+$('mGoal').onsubmit = e => { e.preventDefault(); const n = Math.round(+$('goal').value); aim(n > 0 && n < 1000 ? n : 0) };
+$('nogoal').onclick = () => aim(0);
+$('veil').onclick = () => { if (!$('mGoal').hidden) aim(goal) };
 
 // ---------- 勘誤: send the untouched picture and the right count to the owner's cloud folder ----------
 // Nothing leaves the phone until 「送出」 is pressed. A report that cannot be sent waits in this browser and goes out later.
@@ -366,19 +391,11 @@ async function post(r) { // -> 'sent' | 'later' | 'refused'
   try { const a = await (await fetch(INBOX, { method: 'POST', body: JSON.stringify({ id: r.id, app: r.app, right: r.right, img: await b64(r.jpg) }), signal: stop.signal })).json(); return a.ok ? 'sent' : a.why === 'bad' || a.why === 'big' ? 'refused' : 'later' } catch { return 'later' } finally { clearTimeout(t) }
 }
 function flush() { return sending ??= (async () => { const done = {}; try { for (const r of await outbox('readonly', s => s.getAll())) { const a = done[r.id] = await post(r); if (a === 'later') break; await outbox('readwrite', s => s.delete(r.id)) } } catch { } return done })().finally(() => { sending = null }) }
-// keep the question, the box and 「送出」 above the on-screen keyboard; it shrinks the visual viewport only, so the page has to be moved by hand
-let backTo = 0; const seen = window.visualViewport;
-function reveal() {
-  const f = $('mFix'); if (f.hidden || document.activeElement !== $('right')) return;
-  const t = seen?.offsetTop ?? 0, h = seen?.height ?? innerHeight, a = f.getBoundingClientRect().top - 12 - t, b = $('nofix').getBoundingClientRect().bottom + 14 - t - h, d = b > 0 ? Math.min(b, Math.max(a, 0)) : a < 0 ? a : 0;
-  if (Math.abs(d) > 2) scrollBy(0, d);
-}
-seen?.addEventListener('resize', reveal);
-const oops = t => { $('fixe').hidden = !t; $('fixe').textContent = t || ''; reveal() };
-function closeFix(note) { $('right').blur(); panel(); say(note); setTimeout(() => { scrollTo({ top: backTo, behavior: 'smooth' }); if (note) setTimeout(() => $('msg').scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 450) }, 250) }
+const oops = t => { $('fixe').hidden = !t; $('fixe').textContent = t || '' };
+function closeFix(note) { $('right').blur(); card(''); say(note, 6000) }
 $('fix').onclick = () => {
-  if (location.hostname !== HOME) return say(`這一頁不能上傳照片。要勘誤請用 ${HOME}/pill-counter 那一版。`);
-  say(''); $('mHold').hidden = true; $('mFix').hidden = false; $('fixn').textContent = `App 算 ${held.auto.dets.length} 顆，正確是幾顆？`; $('right').value = held.right ?? ''; $('send').disabled = false; $('send').textContent = '送出'; oops(''); backTo = scrollY; $('right').focus(); reveal(); for (const t of [120, 350, 700]) setTimeout(reveal, t);
+  if (location.hostname !== HOME) return say(`這一頁不能上傳照片。要回報請用 ${HOME}/pill-counter 那一版。`);
+  say(''); card('mFix'); $('fixn').textContent = `App 數 ${held.auto.dets.length} 顆，正確是幾顆？`; $('right').value = held.right ?? ''; $('send').disabled = false; $('send').textContent = '送出'; oops(''); $('right').focus();
 };
 $('nofix').onclick = () => closeFix('');
 $('mFix').onsubmit = async e => {
@@ -387,13 +404,20 @@ $('mFix').onsubmit = async e => {
   try { const r = await pack(n); try { await outbox('readwrite', s => s.put(r)) } catch { kept = false } if (kept) { await sending; a = (await flush())[r.id] ?? 'later' } else a = await post(r) } catch { kept = false }
   if (held !== at || mode !== 'hold') return; $('send').disabled = false; $('send').textContent = '送出';
   if (a === 'later' && !kept) return oops('沒有傳出去。請確認網路後再按一次「送出」。'); if (a === 'refused') return oops('雲端不收這張照片，請換一張再試。');
-  held.right = n; drawHold(); closeFix(a === 'sent' ? `已上傳，謝謝。App 算 ${at.auto.dets.length} 顆，正確 ${n} 顆。` : INBOX ? '已經先存在這支手機，下次開啟數藥仔時會自動補傳。' : '已經先存在這支手機，等雲端接好就會自動補傳。');
+  held.right = n; drawHold(); closeFix(a === 'sent' ? `已上傳，謝謝。App 數 ${at.auto.dets.length} 顆，正確 ${n} 顆。` : INBOX ? '已經先存在這支手機，下次開啟數藥仔時會自動補傳。' : '已經先存在這支手機，等雲端接好就會自動補傳。');
 };
 addEventListener('online', flush);
 
 // ---------- start ----------
 new ResizeObserver(fit).observe(stage); sums(); list();
-document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'camera') vid.play().catch(() => { }) });
-const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=19';
-flush(); startEngine().then(e => { engine = e; $('cam').disabled = false; $('perf').textContent = '模型就緒'; loop() }, e => { $('perf').textContent = '無法啟動'; $('st').textContent = '無法辨識'; say('這個瀏覽器太舊，跑不動辨識模型。請更新系統或改用新版的 Chrome、Safari。（' + e.message + '）') });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'camera' && !resting) vid.play().catch(() => { }) });
+const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=20';
+// for the phone shell: what the page is doing, and what its buttons do
+globalThis.counter = { get mode() { return mode }, open: openCam, close: closeCam, back() { if (!$('veil').hidden) { if ($('mFix').hidden) aim(goal); else closeFix('') } else if (!$('logp').hidden) $('unlog').click(); else if (mode === 'hold') resume(); else return false; return true } };
+addEventListener('keydown', e => { if (e.key === 'Escape' && counter.back()) e.preventDefault() });
+async function begin() { // straight to the camera when that raises no surprise question
+  if (globalThis.ReactNativeWebView) return openCam();
+  const p = await navigator.permissions?.query({ name: 'camera' }).catch(() => null); if (mode === 'demo' && !resting && (p?.state === 'granted' || p?.state !== 'denied' && store.get('cam', false))) openCam();
+}
+flush(); startEngine().then(e => { engine = e; $('cam').disabled = false; $('perf').textContent = '模型就緒'; loop(); count(0, 'wait'); dispatchEvent(new Event('engine')); begin() }, e => { $('perf').textContent = '無法啟動'; $('st').textContent = '無法辨識'; say('這個瀏覽器太舊，跑不動辨識模型。請更新系統或改用新版的 Chrome、Safari。（' + e.message + '）') });
 }

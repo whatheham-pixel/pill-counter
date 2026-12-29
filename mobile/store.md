@@ -18,9 +18,9 @@
 ・雙色膠囊、緊貼排列也能數
 ・設定目標顆數，直接看還差幾顆
 ・分批累計，數很多的時候不用自己加
-・也可以拍照數，或數相簿裡的照片
+・也能數相簿裡的照片
 ・全部在手機裡運算，沒有網路也能用，不用註冊
-・數錯了可以按「勘誤」回報，幫助它變得更準
+・數錯了可以按「數錯了」回報，幫助它變得更準
 
 使用提醒：
 ・一次數一種藥，平鋪不要疊起來
@@ -34,9 +34,9 @@
 
 ## 給審核人員的備註（英文）
 
-No sign-in is needed. The app opens with a built-in demo picture that is counted live, so it can be tried without any pills. To test the camera, tap 即時數藥 and point it at a few pills, capsules or similar small objects lying flat; tap 定格核對 to freeze and check the result. 拍照 takes a photo and counts it; 選照片 counts one from the library.
+No sign-in is needed. The app opens the camera at once and counts live; if the camera is not allowed it shows a built-in demo picture that is counted live. To test it, point the phone at a few pills, capsules or similar small objects lying flat; tap the blue button 定格 (freeze) to check the result, then 儲存 (save) or 繼續數 (keep counting). 選照片 counts a photo from the library; 紀錄 shows saved counts.
 
-All counting runs on the device with a neural network that ships inside the app; it works in airplane mode. The only upload is optional: after freezing, 勘誤 (report a miscount) asks for the correct number and sends that single photo when the user taps 送出 (send).
+All counting runs on the device with a neural network that ships inside the app; it works in airplane mode. The only upload is optional: after freezing, 數錯了 (report a miscount) asks for the correct number and sends that single photo when the user taps 送出 (send).
 
 The app only counts objects. It does not identify medicines, give dosage advice, diagnose or treat, and it tells the user to check the count by hand.
 
@@ -44,8 +44,8 @@ The app only counts objects. It does not identify medicines, give dosage advice,
 
 | 項目 | 收集？ | 用途 | 和身分連結 | 追蹤 |
 | --- | --- | --- | --- | --- |
-| 照片或影片 | 是，只有使用者自己送出的勘誤照片 | App 功能、分析（改進辨識） | 否 | 否 |
-| 其他使用者內容 | 是，勘誤填的正確顆數 | App 功能、分析（改進辨識） | 否 | 否 |
+| 照片或影片 | 是，只有使用者自己回報的照片 | App 功能、分析（改進辨識） | 否 | 否 |
+| 其他使用者內容 | 是，回報時填的正確顆數 | App 功能、分析（改進辨識） | 否 | 否 |
 | 其他 | 否 | | | |
 
 ## 還缺

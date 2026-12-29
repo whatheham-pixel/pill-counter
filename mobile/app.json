@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#1748d4",
+    "backgroundColor": "#edf1f5",
     "ios": {
       "bundleIdentifier": "com.asaburu.pillcounter",
       "supportsTablet": false,
@@ -34,7 +34,6 @@
       ]
     },
     "plugins": [
-      "./plugins/photo",
       [
         "expo-splash-screen",
         {

@@ -3,138 +3,165 @@
 <head>
 <meta charset="utf-8">
 <title>數藥仔</title>
-<meta name="description" content="對著桌上的藥丸，用鏡頭即時數顆數。影像在你的手機上運算，只有按「勘誤」送出的那張照片才會上傳。">
+<meta name="description" content="對著桌上的藥丸，用鏡頭即時數顆數。影像在你的手機上運算，只有按「數錯了」送出的那張照片才會上傳。">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.png">
 <meta name="apple-mobile-web-app-title" content="數藥仔">
-<meta name="theme-color" content="#1748d4">
+<meta name="theme-color" media="(prefers-color-scheme:light)" content="#edf1f5">
+<meta name="theme-color" media="(prefers-color-scheme:dark)" content="#0f1826">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#1748d4,#0b1f66);--deep:light-dark(#0f37ab,#081748);--ink:#fff;--soft:light-dark(#d5e0ff,#b9c8f6);--paper:light-dark(#fff,#13235e);--pink:light-dark(#0d1f5c,#f3f6ff);--mute:light-dark(#4a5a92,#aebbe8);--line:light-dark(#d9e1f7,#2b3f88);--red:#f0402f;--sans:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;--num:Rubik,var(--sans)}
+@font-face{font-family:Overpass;font-weight:700;src:url(overpass.woff2) format('woff2');unicode-range:U+20-7E}
+:root{color-scheme:light dark;--bg:light-dark(#edf1f5,#0f1826);--ink:light-dark(#10233f,#eaf1fa);--mute:light-dark(#4f5f76,#a9b8cd);--card:light-dark(#fff,#1c2b41);--edge:light-dark(#cbd7e4,#2c405c);--well:light-dark(#dbe4ec,#17253a);--line:light-dark(#dbe4ee,#2f425d);--blue:#1d6fe0;--num:light-dark(#1d6fe0,#74adff);--flag:#ffc23d;--sans:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;--fig:Overpass,var(--sans)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);overflow-x:clip;-webkit-text-size-adjust:100%}
+html,body{height:100%;overflow:hidden}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans);-webkit-text-size-adjust:100%;overscroll-behavior:none}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;touch-action:manipulation}
-:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 6px var(--red)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px;box-shadow:0 0 0 2px var(--bg)}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <style>
-.top{display:flex;align-items:center;gap:12px;height:52px;padding:0 16px;max-width:1240px;margin:auto}
-.top h1{font-size:20px;line-height:1.05;margin:0;font-weight:700}
-.top p{margin:0 0 0 auto;font-size:13px;color:var(--soft);font-variant-numeric:tabular-nums;white-space:nowrap}
-.app{max-width:1240px;margin:auto}
-.stage{position:relative;height:min(128vw,55svh);min-height:300px;background:var(--deep);overflow:hidden;touch-action:pan-y}
-.stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
-.tag{position:absolute;left:12px;top:12px;background:#0b1f66d9;color:#fff;border-radius:99px;padding:4px 12px;font-size:14px;z-index:3;max-width:calc(100% - 80px);pointer-events:none}
-.tag.live::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--red);margin-right:7px}
-.tools{position:absolute;right:12px;top:12px;z-index:3;display:flex;gap:8px}
-.torch{border:0;border-radius:99px;min-height:44px;padding:0 16px;background:#0b1f66d9;color:#fff}
+/* the tray: the whole camera picture, never cropped more than it has to be */
+.app{position:relative;display:flex;flex-direction:column;align-items:center;height:100vh;height:100svh;max-width:520px;margin:auto;padding:10px 0 calc(14px + var(--bot,0px));overflow:clip}
+.stage{position:relative;flex:0 1 calc((min(100vw,520px) - 42px)*4/3 + 14px);min-height:170px;width:calc(100% - 28px);border:7px solid light-dark(#fff,#22344d);border-radius:30px;background:var(--well);box-shadow:0 0 0 1px var(--edge),0 8px 18px #10233f1f;overflow:hidden;touch-action:manipulation}
+.film{position:absolute;inset:0;overflow:hidden}
+.film video,.film canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 #pic{transform-origin:0 0}
-.torch[aria-pressed=true]{background:#fff;color:#0b1f66}
-.warn{position:absolute;left:12px;right:12px;bottom:12px;z-index:3;margin:0 auto;width:fit-content;max-width:calc(100% - 24px);background:#fff;color:#a51f12;border-radius:14px;padding:7px 14px;font-size:14px;line-height:1.4;pointer-events:none}
-.cap{position:relative;z-index:4;display:grid;grid-template-columns:1fr 1fr;width:min(92%,440px);height:96px;margin:14px auto 0;border-radius:52px;overflow:hidden;background:#fff;box-shadow:0 8px 20px #04103f4d}
-.cap .n{background:var(--red);color:#fff;font:600 68px/96px var(--num);text-align:center;font-variant-numeric:tabular-nums;letter-spacing:-.02em;transition:background .2s}
-.cap .n.long{font-size:58px}
-.cap .s{color:#0d1f5c;display:flex;flex-direction:column;justify-content:center;padding:0 22px 0 16px;line-height:1.25}
-.cap .s b{font-size:21px}.cap .s span{font-size:14px;color:#4a5a92}
-.cap .s.ok b{color:#1748d4}.cap .s.bad b{color:#c92a1b}
+.tag,.chip{background:var(--card);color:var(--ink);border-radius:12px;font-weight:600}
+.tag{position:absolute;left:50%;top:12px;translate:-50%;z-index:3;padding:5px 12px;font-size:15px;pointer-events:none}
+.chips{position:absolute;left:10px;right:10px;top:10px;z-index:4;display:flex;gap:8px;pointer-events:none}
+.chips .gap{flex:1}
+.chip{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 15px;border:0;pointer-events:auto}
+.chip[aria-pressed=true]{background:var(--blue);color:#fff}
+.low{position:absolute;left:10px;right:10px;bottom:10px;z-index:3;display:grid;gap:8px;justify-items:center;pointer-events:none}
+.low p{margin:0;max-width:100%;background:var(--card);border-radius:12px;padding:8px 14px;font-size:15px;line-height:1.4;box-shadow:0 2px 10px #10233f33}
+.low .warn{background:var(--flag);color:#10233f}
+/* the count */
+.read{flex:1 0 auto;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px 16px 0}
+.n{pointer-events:none;display:flex;align-items:flex-end;gap:8px;height:clamp(56px,10.8svh,84px)}
+#num{font:700 clamp(70px,13.4svh,106px)/.78 var(--fig);padding-top:.09em;font-variant-numeric:tabular-nums;letter-spacing:-.02em;transition:opacity .2s}
+#num[data-s=wait]{opacity:.42}#num[data-s=even]{color:var(--num)}
+#ke{font-size:22px;font-weight:700;line-height:1;padding-bottom:5px}
+.say{display:flex;align-items:center;justify-content:center;gap:4px;min-height:46px;font-size:17px;text-align:center}
+.say button{border:0;background:none;min-height:44px;padding:0 6px;color:var(--num);font-weight:600}
+.say button.on span{display:block;background:var(--flag);color:#10233f;border-radius:9px;padding:3px 10px}
+.sum{display:flex;align-items:center;gap:4px;font-size:16px}.sum p{margin:0;overflow-wrap:anywhere}.sum b{font:700 20px var(--fig)}
+.sum button{border:0;background:none;min-height:40px;padding:0 8px;color:var(--num);font-weight:600}
+/* one big button, two small ones */
+.pad{flex:none;width:100%;max-width:390px;height:114px;display:grid;grid-template-columns:minmax(0,1fr) 128px minmax(0,1fr);justify-items:center;align-items:center}
+.tri{position:relative;width:128px;height:112px;padding:0;border:0;background:none;color:#fff;transition:scale .12s}
+.tri svg{position:absolute;inset:0;width:128px;height:112px;fill:var(--blue);stroke:var(--blue);stroke-width:22;stroke-linejoin:round}
+.tri span{position:absolute;left:0;right:0;top:24px;font-size:23px;font-weight:700;line-height:1.25}
+.tri:active{scale:.95}.tri:disabled svg{fill:light-dark(#8ea6c4,#3f5878);stroke:light-dark(#8ea6c4,#3f5878)}
+.tri:focus-visible{border-radius:24px}
+.it{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;width:100px;min-height:76px;border:0;border-radius:18px;background:none;font-size:15px;font-weight:500;line-height:1.3;cursor:pointer}
+.it:active{background:var(--well)}.it:disabled{opacity:.45}
+.it input{position:absolute;opacity:0;width:1px;height:1px}.it:focus-within{outline:3px solid var(--ink)}
+.ic{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block;flex:none}
+@media (min-aspect-ratio:1/1){.app{max-width:1180px;display:grid;grid-template:1fr auto auto 1fr/minmax(0,1fr) minmax(290px,360px);column-gap:24px;padding:18px 22px}.stage{grid-row:1/-1;width:100%;height:100%}.read{grid-area:2/2}.pad{grid-area:3/2;justify-self:center}}
 </style>
-<header class="top"><h1>數藥仔</h1><p id="perf">載入辨識模型…</p></header>
-<main class="app">
-<div class="cols">
-<section class="view" aria-label="畫面">
-<div class="stage" id="stage">
+<main class="app" id="app">
+<div class="stage" id="stage" data-state="demo">
+<div class="film" id="film">
 <video id="vid" playsinline muted hidden></video>
 <canvas id="pic"></canvas>
-<canvas id="over" aria-label="已圈出的藥丸，定格後可放大核對"></canvas>
+<canvas id="over" role="img" aria-label="已圈出的藥丸，定格後可放大核對"></canvas>
+</div>
 <div class="tag" id="tag">示範畫面</div>
-<div class="tools"><button class="torch" id="lens" type="button" aria-pressed="false" hidden>廣角</button><button class="torch" id="torch" type="button" aria-pressed="false" hidden>補光</button><button class="torch" id="zoom" type="button" hidden>放大</button></div>
-<p class="warn" id="warn" role="status" hidden></p>
+<div class="chips">
+<button class="chip" id="again" type="button" hidden><svg class="ic" width="18" height="18" viewBox="0 0 22 22" aria-hidden="true"><path d="m13.5 4.5-7 6.5 7 6.5"/></svg><span id="againt">繼續數</span></button>
+<button class="chip" id="torch" type="button" aria-pressed="false" hidden><svg class="ic" width="18" height="18" viewBox="0 0 22 22" aria-hidden="true"><path d="M12.5 2 4.5 12.5H11L9.5 20l8-10.5H11z"/></svg>補光</button>
+<span class="gap"></span>
+<button class="chip" id="lens" type="button" aria-pressed="false" hidden>廣角</button>
+<button class="chip" id="zoom" type="button" hidden><svg class="ic" width="18" height="18" viewBox="0 0 22 22" aria-hidden="true"><circle cx="9.5" cy="9.5" r="6"/><path d="m14 14 4.5 4.5"/></svg><span id="zoomt">放大</span></button>
 </div>
-<div class="cap"><div class="n" id="num">0</div><div class="s" id="side" aria-live="polite"><b id="st">準備中</b><span id="st2">顆</span></div></div>
+<div class="low"><p class="warn" id="warn" role="status" hidden></p><p id="msg" role="status" hidden></p></div>
+</div>
+<section class="read" aria-label="顆數">
+<div class="n"><span id="num" data-s="wait">0</span><span id="ke" hidden>顆</span></div>
+<div class="say" id="line"><span id="st" aria-live="polite">準備中…</span><button type="button" id="goalb" hidden><span id="goalt">設目標</span></button></div>
+<div class="sum" id="sum" hidden><p id="sumt"></p><button type="button" id="clr">清除</button></div>
 </section>
+<div class="pad" id="mLive">
+<label class="it" id="lp"><svg class="ic" width="26" height="26" viewBox="0 0 22 22" aria-hidden="true"><rect x="2.5" y="3.5" width="17" height="15" rx="3"/><path d="m3 15 4.8-4.6 3.8 3.6 3-2.6 4.6 4"/></svg>選照片<input type="file" id="fp" accept="image/*"></label>
+<button class="tri" id="cam" type="button" disabled><svg viewBox="0 0 128 112" aria-hidden="true"><path d="M14 14H114L64 98Z"/></svg><span>數藥</span></button>
+<button class="tri" id="hold" type="button" hidden><svg viewBox="0 0 128 112" aria-hidden="true"><path d="M14 14H114L64 98Z"/></svg><span>定格</span></button>
+<button class="it" id="log" type="button"><svg class="ic" width="26" height="26" viewBox="0 0 22 22" aria-hidden="true"><path d="M4 5.5h14M4 11h14M4 16.5h9"/></svg>紀錄</button>
+</div>
+<div class="pad" id="mHold" hidden>
+<button class="it" id="addb" type="button"><svg class="ic" width="26" height="26" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 4v14M4 11h14"/></svg>加入累計</button>
+<button class="tri" id="save" type="button"><svg viewBox="0 0 128 112" aria-hidden="true"><path d="M14 14H114L64 98Z"/></svg><span>儲存</span></button>
+<button class="it" id="fix" type="button" disabled><svg class="ic" width="26" height="26" viewBox="0 0 22 22" aria-hidden="true"><path d="M4 18V4M4 5h12l-2.6 4L16 13H4"/></svg>數錯了</button>
+</div>
 <style>
-.ctl{padding:16px 16px 24px}
-.row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px}
-.row+.row{margin-top:10px}
-.b{min-height:52px;border-radius:26px;border:2px solid #ffffff73;background:transparent;color:#fff;font-weight:600;padding:6px 10px;line-height:1.25;text-align:center;display:grid;place-items:center;cursor:pointer}
-.b.p{background:#fff;border-color:#fff;color:#1240c4;font-size:18px}
-.b.fix{background:#d92d1c;border-color:#d92d1c;font-size:18px}
-#mFix label{display:block;font-size:18px;font-weight:600;margin:0 0 2px}
-#fixp{margin:0 0 10px;font-size:14px;line-height:1.4;color:var(--soft)}
-#mFix input{width:100%;height:64px;border-radius:32px;border:0;background:#fff;color:#0d1f5c;font:600 32px var(--num);padding:0 24px;margin-bottom:10px;text-align:center;appearance:textfield;-moz-appearance:textfield}
-#msg{scroll-margin-bottom:16px}
-#fixe{margin:0 0 10px;background:#fff;color:#a51f12;border-radius:14px;padding:7px 14px;font-size:15px}
-#mFix input::-webkit-inner-spin-button{display:none}
-.b:disabled{opacity:.45;cursor:default}
-.b:active{transform:translateY(1px)}
-.b input{position:absolute;opacity:0;width:1px;height:1px}
-.b:focus-within{outline:3px solid #fff;outline-offset:2px}
-.msg{margin:12px 0 0;background:var(--deep);border-radius:16px;padding:12px 16px;font-size:15px}
-.set{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:18px}
-.set label{font-size:16px;color:var(--soft)}
-.set input[type=number]{width:min(50%,180px);height:48px;border-radius:24px;border:0;background:var(--deep);color:#fff;font:500 20px var(--num);padding:0 18px}
-.set input[type=number]::placeholder{color:#a9baf0;font:16px var(--sans)}
-.sum{display:flex;align-items:center;gap:10px;margin-top:16px;background:var(--deep);border-radius:24px;padding:8px 8px 8px 18px}
-.sum p{margin:0;flex:1;font-size:15px;overflow-wrap:anywhere}.sum b{font:600 22px var(--num)}
-.sum button{border:0;background:#ffffff24;color:#fff;border-radius:20px;min-height:44px;padding:0 16px}
+/* questions open at the top, where the on-screen keyboard cannot cover them */
+.veil{position:absolute;inset:0;z-index:7;background:#0a162980}
+.ask{position:absolute;z-index:8;top:14px;left:50%;translate:-50%;width:min(100% - 28px,440px);background:var(--card);border-radius:26px;padding:18px;box-shadow:0 14px 40px #0a162959}
+.ask label{display:block;font-size:20px;font-weight:700;line-height:1.35}
+.ask p{margin:4px 0 0;font-size:15px;line-height:1.45;color:var(--mute)}
+.ask input{display:block;width:100%;height:68px;margin:14px 0 12px;border:2px solid var(--edge);border-radius:18px;background:var(--bg);font:700 36px/1 var(--fig);text-align:center;padding:8px 16px 0;appearance:textfield;-moz-appearance:textfield}
+.ask input::-webkit-inner-spin-button{display:none}
+.ask input:focus{outline:0;border-color:var(--blue)}
+.ask .oops{margin:0 0 12px;background:var(--flag);color:#10233f;border-radius:12px;padding:8px 14px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.two button{min-height:54px;border:0;border-radius:18px;background:var(--bg);font-size:18px;font-weight:700}
+.two .go{background:var(--blue);color:#fff}.two .go:disabled{opacity:.6}
 </style>
-<section class="ctl" aria-label="操作">
-<div id="mLive">
-<div class="row"><button class="b p" id="cam" type="button" disabled>即時數藥</button><button class="b p" id="hold" type="button" hidden>定格核對</button></div>
-<div class="row"><label class="b" id="lp">拍照<input type="file" id="fp" accept="image/*" capture="environment"></label><label class="b" id="lg">選照片<input type="file" id="fg" accept="image/*"></label><button class="b" id="stop" type="button" hidden>關閉鏡頭</button></div>
-</div>
-<div id="mHold" hidden>
-<div class="row"><button class="b p" id="save" type="button">儲存結果</button><button class="b" id="again" type="button">繼續數</button></div>
-<div class="row"><button class="b" id="addb" type="button">加入累計</button><button class="b fix" id="fix" type="button" disabled>勘誤</button></div>
-<p class="msg">用兩指放大，或按右上角的「放大」，看每一顆有沒有圈到。紅圈是模型比較沒把握的，請優先看。數錯了請按「勘誤」，填上正確顆數。</p>
-</div>
-<form id="mFix" hidden novalidate>
+<div class="veil" id="veil" hidden></div>
+<form class="ask" id="mGoal" hidden novalidate>
+<label for="goal">要數到幾顆？</label>
+<p>會直接告訴你還差幾顆。</p>
+<input type="number" id="goal" inputmode="numeric" min="0" max="999" autocomplete="off">
+<div class="two"><button type="button" id="nogoal">不設目標</button><button class="go" type="submit">好</button></div>
+</form>
+<form class="ask" id="mFix" hidden novalidate>
 <label for="right" id="fixn">正確是幾顆？</label>
 <p id="fixp">會上傳這張原圖來改進辨識，請確認沒拍到病人姓名或藥袋。</p>
 <input type="number" id="right" aria-describedby="fixp" inputmode="numeric" min="0" max="999" autocomplete="off">
-<p id="fixe" role="alert" hidden></p>
-<div class="row"><button class="b fix" id="send" type="submit">送出</button><button class="b" id="nofix" type="button">取消</button></div>
+<p class="oops" id="fixe" role="alert" hidden></p>
+<div class="two"><button type="button" id="nofix">取消</button><button class="go" id="send" type="submit">送出</button></div>
 </form>
-<p class="msg" id="msg" role="status" hidden></p>
-<div class="sum" id="sum" hidden><p id="sumt"></p><button type="button" id="clr">清除</button></div>
-<div class="set"><label for="goal">目標顆數（可不填）</label><input type="number" id="goal" inputmode="numeric" min="0" max="999" placeholder="例如 28"></div>
-</section>
-</div>
 </main>
 <style>
-.pap{background:var(--paper);color:var(--pink)}
-.in{max-width:1240px;margin:auto;padding:28px 16px 40px;display:grid;gap:32px}
-.in h2{font-size:22px;margin:0 0 10px;line-height:1.2}
-.in ul{margin:0;padding:0;list-style:none}
-.how li{padding:10px 0;border-bottom:1px solid var(--line)}
-.how b{display:block}.how span{color:var(--mute);font-size:15px}
-.rec li{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
-.rec img{width:64px;height:64px;object-fit:cover;border-radius:12px;display:block;background:var(--line)}
-.rec b{font:600 24px/1.1 var(--num)}.rec small{display:block;font-size:14px;color:var(--mute)}
-.rec button{border:0;background:transparent;color:var(--mute);min-height:44px;padding:0 8px;text-decoration:underline}
-.none{color:var(--mute);margin:0}
-.care{margin:0;font-size:15px;color:var(--mute)}.care a{color:inherit;text-underline-offset:3px;display:inline-block;padding:8px 0}
-@media(min-width:860px){.cols{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);gap:28px;padding:0 16px 36px;align-items:start}.stage{height:min(72svh,680px);border-radius:28px}.ctl{padding:8px 0}.in{grid-template-columns:1fr 1fr;gap:56px}.care{grid-column:1/-1}}
+.page{position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.in{max-width:560px;min-height:100%;margin:auto;padding:18px 20px 0;display:flex;flex-direction:column}
+.in h1{font-size:32px;line-height:1.3;margin:6px 0 0}
+.in h2{font-size:17px;margin:18px 0 8px}
+.set{margin:0;padding:0 16px;list-style:none;background:var(--card);border-radius:18px}
+.set li+li{border-top:1px solid var(--line)}
+.rec li{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:12px;align-items:center;min-height:68px;padding:8px 0}
+.rec b{min-width:58px;font:700 38px/.8 var(--fig);padding-top:.16em;color:var(--num)}
+.rec span{display:block;font-size:16px;line-height:1.35}.rec small{display:block;font-size:14px;color:var(--mute);overflow-wrap:anywhere}
+.rec img{width:48px;height:52px;object-fit:cover;border-radius:10px;display:block;background:var(--line)}
+.rec button{border:0;background:none;color:var(--mute);min-height:44px;padding:0 0 0 4px;font-size:15px}
+.how li{padding:12px 0}.how b{display:block}.how span{color:var(--mute);font-size:15px}
+.none{margin:18px 0 0;color:var(--mute)}
+.care{margin:20px 0 6px;font-size:14px;color:var(--mute)}.care a{color:inherit;text-underline-offset:3px;display:inline-block;padding:10px 0}
+#perf{margin:0 0 8px;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.foot{position:sticky;bottom:0;margin:auto -20px 0;padding:10px 0 calc(14px + var(--bot,0px));display:grid;justify-items:center;background:linear-gradient(transparent,var(--bg) 22px)}
 </style>
-<section class="pap"><div class="in">
-<div class="rec"><h2>儲存的結果</h2><ul id="list"></ul><p class="none" id="none">還沒有紀錄。定格後按「儲存結果」，日期、顆數和照片會留在這個瀏覽器裡。</p></div>
-<div class="how"><h2>這樣放最準</h2><ul>
+<section class="page" id="logp" aria-label="紀錄" hidden><div class="in">
+<h1>紀錄</h1>
+<div class="rec" id="list"></div>
+<p class="none" id="none">還沒有紀錄。定格後按「儲存」，顆數、時間和小圖會留在這個瀏覽器裡。</p>
+<h2>這樣放最準</h2>
+<ul class="set how">
 <li><b>底色和藥丸要分得開</b><span>白色藥丸放深色霧面底，避免玻璃和反光桌面。</span></li>
 <li><b>鋪平，不要疊起來</b><span>互相碰到沒關係，疊在上面會擋住下面那顆。</span></li>
-<li><b>鏡頭在正上方，全部入鏡</b><span>只數畫面裡看得到的藥丸，靠邊的容易漏掉。拿近了拍不下，就按右上角的「廣角」（手機有超廣角鏡頭才會出現）。</span></li>
-</ul></div>
-<p class="care">影像在你的裝置上運算，不會上傳；只有按「勘誤」並送出時，才會上傳那一張照片和正確顆數，用來改進辨識。這是原型，數量請務必再由人核對一次，不要直接當作配藥或服藥的依據。<a href="https://whatheham-pixel.github.io/pill-counter/privacy.html" target="_blank" rel="noopener">隱私說明與聯絡方式</a></p>
+<li><b>鏡頭在正上方，全部入鏡</b><span>靠邊的容易漏掉。拿近了拍不下，就按「廣角」（手機有超廣角鏡頭才會出現）。</span></li>
+</ul>
+<p class="care">影像在你的裝置上運算，不會上傳；只有按「數錯了」並送出時，才會上傳那一張照片和正確顆數，用來改進辨識。這是原型，數量請務必再由人核對一次，不要直接當作配藥或服藥的依據。<br><a href="https://whatheham-pixel.github.io/pill-counter/privacy.html" target="_blank" rel="noopener">隱私說明與聯絡方式</a></p>
+<p id="perf">載入辨識模型…</p>
+<div class="foot"><button class="tri" id="unlog" type="button"><svg viewBox="0 0 128 112" aria-hidden="true"><path d="M14 14H114L64 98Z"/></svg><span>數藥</span></button></div>
 </div></section>
-<script src="engine.js?v=19"></script>
-<script src="model.js?v=19"></script>
-<script src="app.js?v=19"></script>
+<script src="engine.js?v=20"></script>
+<script src="model.js?v=20"></script>
+<script src="app.js?v=20"></script>
 </body>
 </html>
