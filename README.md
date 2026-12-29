@@ -6,7 +6,7 @@
 
 | 檔案 | 內容 |
 |---|---|
-| `index.html`、`app.js` | 畫面、鏡頭、定格修正、勘誤、紀錄 |
+| `index.html`、`app.js` | 畫面、鏡頭、定格核對、勘誤、紀錄 |
 | `engine.js` | 辨識引擎（WebAssembly），由 `engine-src/` 編譯 |
 | `model.js` | 模型權重與調好的設定 |
 | `inbox-src/` | 「勘誤」收件程式（Google Apps Script），只收照片、不能讀取 |
