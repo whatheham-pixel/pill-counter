@@ -6,7 +6,7 @@ const swap = (s, a, b) => { const n = s.split(a).length - 1; if (n !== 1) throw 
 
 // inside an app there is no browser to talk about
 for (const [a, b] of [
-  ["'相機沒有開啟。請在瀏覽器裡允許這個網站使用相機，再按一次；也可以按「選照片」。'", "'相機沒有開啟。請到手機的「設定」找到數藥仔，允許使用相機，再回來按「數藥」。也可以按「選照片」。'"],
+  ["'相機沒有開啟。請在瀏覽器裡允許這個網站使用相機，再按一次。'", "'相機沒有開啟。請到手機的「設定」找到數藥仔，允許使用相機，再回來按「數藥」。'"],
   ['這個瀏覽器太舊，跑不動辨識模型。請更新系統或改用新版的 Chrome、Safari。', '這支手機的系統太舊，跑不動辨識模型。請更新系統（Android 請另外更新「Android System WebView」）。'],
   ['這個瀏覽器不讓網頁存資料，紀錄沒有存下來。', '手機空間不足，紀錄沒有存下來。'],
   [/'demo\.jpg\?v=\d+'/, `'data:image/jpeg;base64,${b64('../../demo.jpg')}'`],

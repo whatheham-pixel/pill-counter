@@ -24,7 +24,7 @@ def tap(t,wait=30):
     return b
 def texts():return [s for s,b,c in nodes() if s]
 say(adb('install','-r',O+'/pill.apk',t=300).decode());adb('shell','settings','put','global','hide_error_dialogs','1');adb('shell','am','broadcast','-a','android.intent.action.CLOSE_SYSTEM_DIALOGS');time.sleep(20);adb('logcat','-c');adb('shell','am','start','-W','-n',P+'/.MainActivity');time.sleep(3);shot('a1-start')
-say('page ready:',find('While using the app',40) or find('選照片',60));shot('a2-start');say('demo texts',texts()[:14])
+say('page ready:',find('While using the app',40) or find('即時數',60));shot('a2-start');say('demo texts',texts()[:14])
 bad=[];top=lambda:re.findall(r'topResumedActivity=.*',adb('shell','dumpsys','activity','activities').decode('utf8','replace'))[:1]
 shot('a3-permission');say('dialog',texts()[:8])
 for t in('While using the app','僅限這次使用','使用應用程式時'):
@@ -36,6 +36,13 @@ if tap('定格'):
     if tap('數錯了'):time.sleep(5);shot('a6-keyboard');say('form',find('正確是幾顆',3),'send',find('送出',3),'keyboard',b'mInputShown=true' in adb('shell','dumpsys','input_method'))
     adb('shell','input','text','12');time.sleep(1);shot('a6-typed')
     for k in range(4):adb('shell','input','keyevent','4');time.sleep(2);shot(f'a7-back{k}');say('back',k,texts()[:6])
+# the other way: a picture first, then the count
+if not tap('拍照數',10):bad.append('no photo mode')
+time.sleep(3);shot('a7-photo');say('photo texts',texts()[:14])
+if not find('按「拍照」就開始數',5):bad.append('photo mode counts before the picture')
+if tap('拍照',10):
+    time.sleep(12);shot('a7-photo-held');say('photo held',texts()[:14])
+    if not tap('重拍',5):bad.append('no picture was taken')
 adb('shell','am','force-stop',P);adb('shell','am','start','-W','-n',P+'/.MainActivity');time.sleep(14);shot('a8-second');say('second start',texts()[:10])
 adb('shell','input','keyevent','3');time.sleep(3);adb('shell','am','start','-W','-n',P+'/.MainActivity');time.sleep(6);shot('a9-return');say('after coming back',texts()[:10])
 if not tap('紀錄',10):bad.append('no records button')

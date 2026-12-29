@@ -12,7 +12,7 @@
       "supportsTablet": false,
       "infoPlist": {
         "CFBundleDevelopmentRegion": "zh_TW",
-        "NSCameraUsageDescription": "用鏡頭對著藥丸，即時算出有幾顆。影像只在手機上運算。",
+        "NSCameraUsageDescription": "用鏡頭拍藥丸或對著藥丸，算出有幾顆。影像只在手機上運算。",
         "ITSAppUsesNonExemptEncryption": false
       }
     },

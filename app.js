@@ -7,9 +7,11 @@ const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('pill.'
 
 // ---------- state ----------
 let mode = 'demo';          // demo | camera | hold
+let way = store.get('way', 'live') === 'photo' ? 'photo' : 'live'; // two ways to count: take a picture and count that, or count while the camera looks
+const aiming = () => mode === 'camera' && way === 'photo'; // nothing is counted until the picture is taken
 let engine = null, busy = false, stream = null, demo = null;
 let hist = [], times = [], ms = 0, wasStable = false, loopId = 0, era = 0, shape = ''; // era goes up when results still on their way no longer fit the picture
-let held = { img: null, dets: [], odd: [], live: 0, right: null, src: null, auto: null };
+let held = { img: null, dets: [], odd: [], live: 0, right: null, auto: null };
 let batches = store.get('batches', []);
 let goal = +store.get('goal', '') || 0, resting = false; // resting: the records page covers the camera
 
@@ -154,12 +156,12 @@ function follow(n, v) { // pills found in window v -> all tracked pills with ste
 let view = null, rate = 0, turn = 0, best = null, lost = 0, moved = 0, began = 0, drawn = [], told = 0; // view: the zoomed window; null while searching for the right zoom
 const room = () => rate ? Math.min(700e3, Math.max(90e3, rate * GOAL)) : 200e3; // pixels this phone can read in GOAL milliseconds
 async function tick(t) {
-  if (mode === 'hold' || resting) return; if (mode === 'demo') drawDemo(t);
+  if (mode === 'hold' || resting || aiming()) return; if (mode === 'demo') drawDemo(t);
   if (!engine || busy || document.hidden || (mode !== 'demo' && vid.readyState < 2)) return;
   if (wasStable && mode === 'camera' && t - moved > 1200 && t - began < 90) return; // nothing moves: rest between looks, so the phone stays cool
   busy = true; began = t; const low = TH * LOW, key = loopId + mode + shape;
   try {
-    if (checked !== key) await compare(key); const at = era; if (mode === 'hold') return;
+    if (checked !== key) await compare(key); const at = era; if (mode === 'hold' || aiming()) return;
     const all = stageRect(), most = Math.sqrt(room() / all.h); turn++;
     if (!view) { // try a few zoom levels on the whole picture, keep the one the model is surest about
       const step = turn % 3, r = await look(all, Math.min(Math.sqrt(900e3 / all.h), [430, 720, 1060][step]), low); if (at !== era) return;
@@ -192,16 +194,18 @@ function show(d, odd) {
   const near = d.filter(p => Math.min(p[0], p[1], 1 - p[0], tall() - p[1]) < p[3] * 1.1).length;
   warn(near && mode !== 'demo' ? '有藥丸太靠近邊緣，請讓全部都在畫面裡' : ''); paint(d, false, odd);
 }
+const lead = t => { $('lead').textContent = t; $('lead').hidden = !t; $('num').hidden = !!t; $('ke').hidden = !!t || mode !== 'hold' }; // words where the count will be
 function count(n, s) {
+  const aim = aiming(); lead(aim ? '鋪平，全部入鏡' : '');
   const num = $('num'); if (num.textContent !== '' + n) num.textContent = n;
   const g = mode === 'demo' ? 0 : goal, look = s === 'wait' ? 'wait' : g && n === g ? 'even' : 'ok'; if (num.dataset.s !== look) num.dataset.s = look;
-  const a = mode === 'demo' ? '這是示範，按「數藥」開始' : g ? n === g ? '剛好' : n < g ? `還差 ${g - n} 顆` : `多了 ${n - g} 顆` : s === 'hold' ? held.right != null ? '已回報，謝謝' : '兩指放大，看看有沒有漏掉' : s === 'ok' ? '數量穩定' : '確認中，請拿穩';
+  const a = mode === 'demo' ? '這是示範，按「數藥」開始' : aim ? '按「拍照」就開始數' : g ? n === g ? '剛好' : n < g ? `還差 ${g - n} 顆` : `多了 ${n - g} 顆` : s === 'hold' ? held.right != null ? '已回報，謝謝' : '兩指放大，看看有沒有漏掉' : s === 'ok' ? '數量穩定' : '確認中，請拿穩';
   if ($('st').textContent !== a) $('st').textContent = a;
-  const b = !g ? '設目標' : s === 'hold' || n === g ? `目標 ${g}` : '改目標', t = $('goalt'); if (t.textContent !== b) t.textContent = b; $('goalb').hidden = mode === 'demo' || !g && s === 'hold'; dial(n, g);
+  const b = !g ? '設目標' : aim || s === 'hold' || n === g ? `目標 ${g}` : '改目標', t = $('goalt'); if (t.textContent !== b) t.textContent = b; $('goalb').hidden = mode === 'demo' || !g && s === 'hold'; dial(n, g);
 }
 const marks = new Map; let dialed = '', last = 0;
 function dial(n, g) { // the scale beside the count
-  const d = $('dial'), num = $('num'), key = [n, g, mode, d.clientWidth, num.offsetWidth].join(); if (key === dialed) return; dialed = key; if (mode === 'hold') return;
+  const d = $('dial'), num = $('num'), key = [n, g, mode, way, d.clientWidth, num.offsetWidth].join(); if (key === dialed) return; dialed = key; if (mode === 'hold' || aiming()) return;
   const edge = Math.min(d.clientWidth, 380) / 2, half = num.offsetWidth / 2, far = g && g !== n ? Math.sign(g - n) : 0, f = $('flag'), want = new Map, wide = v => String(v).length * 20;
   f.hidden = !far; let room = edge; if (far) { f.firstElementChild.textContent = g; f.setAttribute('aria-label', `目標 ${g} 顆，改目標`); const w = f.offsetWidth / 2; f.style.setProperty('--x', far * (edge - w + 4) + 'px'); room = edge - 2 * w - 4 }
   for (const side of [-1, 1]) for (let k = 1, x = half + 11; k < 4; k++) { // outwards, for as long as there is room
@@ -283,24 +287,25 @@ function merge(L) { // the same pill in several looks: scores average, a look th
   const out = []; for (const p of G.map(([q, s]) => { const p = [...q]; p[5] = s / L.length; return p }).sort((a, b) => b[5] - a[5])) if (!out.some(q => Math.max(apart(p, q), apart(q, p)) < .6)) out.push(p); return out;
 }
 const total = () => held.right ?? held.dets.length;
-async function hold(img, label, src = null) {
-  if (!engine) return; const from = mode; held = { img, dets: [], odd: [], live: from === 'hold' || !hist.length ? null : median(hist.slice(-9)), right: null, src, auto: null, how: from === 'hold' ? held.how : src ? 'photo' : from }; for (const b of ['fix', 'addb', 'save']) $(b).disabled = true;
+async function hold(img) {
+  if (!engine) return; const from = mode; held = { img, dets: [], odd: [], live: from === 'hold' || !hist.length ? null : median(hist.slice(-9)), right: null, auto: null, how: way === 'photo' ? 'photo' : from }; for (const b of ['fix', 'addb', 'save']) $(b).disabled = true;
   mode = 'hold'; loopId++; era++; vid.pause();
-  pic.width = img.width; pic.height = img.height; pc.drawImage(img, 0, 0); vid.hidden = true; lay(); oc.clearRect(0, 0, over.width, over.height); $('num').dataset.s = 'wait'; $('st').textContent = '再仔細數一次…';
-  $('tag').textContent = label; tools(); warn(''); say(''); panel(); if (!held.live) $('num').textContent = '0'; if (from !== 'hold') setZoom(1, 0, 0);
-  while (busy) await new Promise(r => setTimeout(r, 8));
-  busy = true; try { const r = await careful(); held.dets = order(r.keep); held.odd = r.odd; held.auto = { dets: held.dets, odd: held.odd }; for (const b of ['fix', 'addb', 'save']) $(b).disabled = false } catch (e) { say('辨識中斷了：' + e.message) } busy = false; if (mode !== 'hold') return;
+  pic.width = img.width; pic.height = img.height; pc.drawImage(img, 0, 0); vid.hidden = true; lay(); oc.clearRect(0, 0, over.width, over.height); $('num').dataset.s = 'wait'; $('st').textContent = way === 'photo' ? '' : '再仔細數一次…';
+  tools(); warn(''); say(''); panel(); if (way === 'photo') { lead('正在數…'); $('goalb').hidden = true } else if (!held.live) $('num').textContent = '0'; if (from !== 'hold') setZoom(1, 0, 0);
+  const me = held; while (busy) await new Promise(r => setTimeout(r, 8)); if (held !== me || mode !== 'hold') return; // taken again before this one was counted
+  busy = true; try { const r = await careful(); if (held !== me) return; held.dets = order(r.keep); held.odd = r.odd; held.auto = { dets: held.dets, odd: held.odd }; for (const b of ['fix', 'addb', 'save']) $(b).disabled = false } catch (e) { say('辨識中斷了：' + e.message) } finally { busy = false } if (mode !== 'hold') return;
   const n = held.dets.length; if (held.odd.length) warn(`有 ${held.odd.length} 個沒算進去（虛線：大小、顏色不同或疑似重疊），實際有的話請按「數錯了」`); else if (held.live != null && held.live !== n) warn(`即時看到 ${held.live} 顆，定格算出 ${n} 顆，請仔細核對`);
+  else if (way === 'photo' && held.dets.some(p => Math.min(p[0], p[1], 1 - p[0], img.height / img.width - p[1]) < p[3] * 1.1)) warn('靠邊的藥丸可能沒拍完整，建議重拍');
   stage.dataset.state = 'held'; drawHold();
 }
-function drawHold() { paint(held.dets, true, held.odd); count(total(), 'hold'); sums() }
+function drawHold() { if (stage.dataset.state !== 'held') return; paint(held.dets, true, held.odd); count(total(), 'hold'); sums() }
 function snap() { // copy what the stage shows now
   const [w, h] = box(), c = document.createElement('canvas'); let k;
   if (mode === 'demo') { k = Math.min(1, 1280 / Math.max(pic.width, pic.height)); c.width = pic.width * k; c.height = pic.height * k; c.getContext('2d').drawImage(pic, 0, 0, c.width, c.height); return c }
   const s = cover(vid.videoWidth, vid.videoHeight), W = s[2]; k = Math.min(2000 / Math.max(W, W * h / w), 1); c.width = W * k; c.height = c.width * h / w; const g = c.getContext('2d'); g.fillStyle = '#0f37ab'; g.fillRect(0, 0, c.width, c.height); g.setTransform(c.width, 0, 0, c.width, 0, 0); source(g); return c;
 }
 
-// ---------- camera, photo ----------
+// ---------- camera ----------
 // 4:3 is the whole sensor; 16:9 would cut off a quarter of the width of a phone held upright.
 const ULTRA = /ultra[ -]?wide|超廣角|超广角|超広角|초광각/i;
 let wide = null; // how this phone reaches its ultra-wide lens: { id } of a camera, or { zoom }; null when it has none
@@ -313,40 +318,35 @@ async function findWide() { // lens names can be read only after the camera has 
 function tools() { $('torch').hidden = mode !== 'camera' || !able().torch; $('lens').hidden = mode !== 'camera' || !wide; $('lens').setAttribute('aria-pressed', !!wide && store.get('wide', false)) }
 async function openCam() {
   say('');
-  const no = self === top ? '相機沒有開啟。請在瀏覽器裡允許這個網站使用相機，再按一次；也可以按「選照片」。' : '這裡沒辦法直接開鏡頭。請用手機的 Safari 或 Chrome 打開這一頁並允許相機；也可以按「選照片」。';
+  const no = self === top ? '相機沒有開啟。請在瀏覽器裡允許這個網站使用相機，再按一次。' : '這裡沒辦法直接開鏡頭。請用手機的 Safari 或 Chrome 打開這一頁並允許相機。';
   if (!navigator.mediaDevices?.getUserMedia) return say(no);
   try {
     const want = store.get('wide', false), id = want && store.get('wideId', ''); quit();
     if (id) stream = await camera(id).catch(() => null); stream ??= await camera(); wide = await findWide();
     if (want && wide?.id && track().getSettings?.().deviceId !== wide.id) { quit(); stream = await camera(wide.id).catch(() => { wide = null; return camera() }) }
     if (wide?.id) store.set('wideId', wide.id);
-    vid.removeAttribute('src'); vid.srcObject = stream; vid.loop = false; await vid.play(); store.set('cam', true); live('camera', '即時數藥');
+    vid.removeAttribute('src'); vid.srcObject = stream; vid.loop = false; await vid.play(); store.set('cam', true); live('camera');
     const set = o => track()?.applyConstraints({ advanced: [o] }).catch(() => { }); if (able().focusMode?.includes('continuous')) await set({ focusMode: 'continuous' }); if (wide?.zoom) await set({ zoom: want ? wide.zoom : 1 });
     $('torch').setAttribute('aria-pressed', 'false'); tools(); const t = track(); if (t) t.onended = () => mode === 'camera' && closeCam();
-  } catch (e) { quit(); if (mode === 'camera') closeCam(); say(e.name === 'NotFoundError' ? '找不到相機。可以改用「選照片」。' : no) }
+  } catch (e) { quit(); if (mode === 'camera') closeCam(); say(e.name === 'NotFoundError' ? '找不到相機。請用有鏡頭的手機打開。' : no) }
 }
 $('lens').onclick = async () => { const b = $('lens'); b.disabled = true; store.set('wide', !store.get('wide', false)); b.setAttribute('aria-pressed', store.get('wide', false)); await openCam(); b.disabled = false };
-function live(m, label) { mode = m; cancelAnimationFrame(glide); lay(); setZoom(1, 0, 0); hist = []; times = []; tracks = []; view = null; best = null; wasStable = false; era++; vid.hidden = m === 'demo'; if (m !== 'demo') drawLive(); $('tag').textContent = label; warn(''); panel(); lay(); count(0, 'wait'); tools(); loop() }
-function closeCam() { quit(); vid.pause(); vid.srcObject = null; $('torch').setAttribute('aria-pressed', 'false'); live('demo', '示範畫面') }
+function live(m) { mode = m; cancelAnimationFrame(glide); lay(); setZoom(1, 0, 0); hist = []; times = []; tracks = []; view = null; best = null; wasStable = false; era++; oc.clearRect(0, 0, over.width, over.height); vid.hidden = m === 'demo'; if (m !== 'demo') drawLive(); warn(''); panel(); lay(); count(0, 'wait'); tools(); loop() }
+function closeCam() { quit(); vid.pause(); vid.srcObject = null; $('torch').setAttribute('aria-pressed', 'false'); live('demo') }
 function panel() {
   card(''); const h = mode === 'hold', run = mode === 'camera'; $('mLive').hidden = h; $('mHold').hidden = !h; $('cam').hidden = run; $('hold').hidden = !run; $('again').hidden = !h; $('ke').hidden = !h; $('tag').hidden = mode !== 'demo';
-  $('againt').textContent = stream ? '繼續數' : '返回'; app.dataset.mode = mode; stage.dataset.state = h ? 'counting' : run ? 'live' : 'demo'; sums(); dispatchEvent(new Event('mode'));
+  $('againt').textContent = !stream ? '返回' : way === 'photo' ? '重拍' : '繼續數'; $('log').hidden = h; $('holdt').textContent = way === 'photo' ? '拍照' : '定格'; $('wayp').setAttribute('aria-pressed', way === 'photo'); $('wayl').setAttribute('aria-pressed', way === 'live'); app.dataset.way = way; app.dataset.mode = aiming() ? 'aim' : mode; stage.dataset.state = h ? 'counting' : run ? 'live' : 'demo'; sums(); dispatchEvent(new Event('mode'));
 }
 function card(id) { // one question at a time; the keyboard may shrink the window, the picture stays as it is
   for (const c of ['mGoal', 'mFix']) $(c).hidden = c !== id; $('veil').hidden = !id; app.style.height = id ? app.offsetHeight + 'px' : ''; if (!id) scrollTo(0, 0);
 }
 $('cam').onclick = openCam;
-$('hold').onclick = () => vid.readyState >= 2 && hold(snap(), '定格');
-function resume() { say(''); if (stream && !stream.active) { stream = null; openCam() } else if (stream) { vid.play(); live('camera', '即時數藥') } else live('demo', '示範畫面') }
+$('hold').onclick = () => vid.readyState >= 2 && hold(snap());
+function choose(w) { const same = w === way; way = w; store.set('way', w); say(''); if (mode === 'demo') { panel(); if (engine) openCam() } else if (!same) live('camera') }
+$('wayp').onclick = () => choose('photo'); $('wayl').onclick = () => choose('live');
+function resume() { say(''); if (stream && !stream.active) { stream = null; openCam() } else if (stream) { vid.play(); live('camera') } else live('demo') }
 $('again').onclick = resume;
 $('torch').onclick = async () => { const on = $('torch').getAttribute('aria-pressed') !== 'true'; try { await stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: on }] }); $('torch').setAttribute('aria-pressed', on) } catch { $('torch').hidden = true } };
-$('fp').onchange = async e => {
-  const f = e.target.files[0]; e.target.value = ''; if (!f) return; say('');
-  try {
-    const b = await createImageBitmap(f, { imageOrientation: 'from-image' }), k = Math.min(1, 2200 / Math.max(b.width, b.height)), c = document.createElement('canvas');
-    c.width = Math.round(b.width * k); c.height = Math.round(b.height * k); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); b.close?.(); hist = []; hold(c, '照片', { file: f, x: 0, y: 0, w: 1 });
-  } catch { say('這張照片打不開，請換一張 JPG 或 PNG。') }
-};
 
 // ---------- totals, records ----------
 function sums() { // batches counted one after another; while one is frozen, say what it would add up to
@@ -377,7 +377,7 @@ $('unlog').onclick = () => { $('logp').hidden = true; resting = false; if (mode 
 // ---------- target ----------
 $('flag').onclick = $('line').onclick = () => { if ($('goalb').hidden) return; say(''); // the whole line, because the words in front of the button keep changing length
   card('mGoal'); $('goal').value = goal || ''; $('goal').focus() };
-const aim = n => { goal = n; store.set('goal', n || ''); $('goal').blur(); card(''); if (mode === 'hold') drawHold() };
+const aim = n => { goal = n; store.set('goal', n || ''); $('goal').blur(); card(''); if (mode === 'hold') drawHold(); else if (aiming()) count(0, 'wait') };
 $('mGoal').onsubmit = e => { e.preventDefault(); const n = Math.round(+$('goal').value); aim(n > 0 && n < 1000 ? n : 0) };
 $('nogoal').onclick = () => aim(0);
 $('veil').onclick = () => { if (!$('mGoal').hidden) aim(goal) };
@@ -388,14 +388,8 @@ const INBOX = 'https://script.google.com/macros/s/AKfycbzcJMA2E9t9F85pRdMkjp9b5-
 let sending = null;
 const db = () => new Promise((ok, no) => { const r = indexedDB.open('pillfix', 1); r.onupgradeneeded = () => r.result.createObjectStore('out', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error) });
 async function outbox(how, f) { const d = await db(); try { return await new Promise((ok, no) => { const t = d.transaction('out', how), q = f(t.objectStore('out')); t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => no(t.error) }) } finally { d.close() } }
-async function original() { // the picture without rings, and how to turn stage units into picture units
-  if (!held.src) return [held.img, p => p];
-  const { file, x, y, w } = held.src, b = await createImageBitmap(file, { imageOrientation: 'from-image' }), k = Math.min(1, 3000 / Math.max(b.width, b.height)), c = document.createElement('canvas');
-  c.width = Math.round(b.width * k); c.height = Math.round(b.height * k); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); b.close?.();
-  return [c, p => [(p[0] - x) / w, (p[1] - y) / w, p[2] / w, p[3] / w, ...p.slice(4)]];
-}
 async function pack(right) { // one JPEG; the numbers and ring positions ride inside it as a JPEG comment
-  const [c, to] = await original(), list = d => d.map(p => to(p).slice(0, 6).map(v => +v.toFixed(4)));
+  const c = held.img, list = d => d.map(p => p.slice(0, 6).map(v => +v.toFixed(4)));
   const note = { v: 6, app: held.auto.dets.length, right, how: held.how, live: held.live, size: [c.width, c.height], dets: list(held.auto.dets), odd: list(held.auto.odd) };
   const j = new Uint8Array(await (await new Promise(r => c.toBlob(r, 'image/jpeg', .92))).arrayBuffer()), t = new TextEncoder().encode('PILLFIX ' + JSON.stringify(note)).slice(0, 65000);
   const at = j[2] === 255 && j[3] === 224 ? 4 + j[4] * 256 + j[5] : 2, n = t.length + 2, o = new Uint8Array(j.length + n + 2);
@@ -426,11 +420,11 @@ $('mFix').onsubmit = async e => {
 addEventListener('online', flush);
 
 // ---------- start ----------
-new ResizeObserver(fit).observe(stage); sums(); list();
+new ResizeObserver(fit).observe(stage); panel(); list();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'camera' && !resting) vid.play().catch(() => { }) });
-const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=21';
+const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=22';
 // for the phone shell: what the page is doing, and what its buttons do
-globalThis.counter = { get mode() { return mode }, open: openCam, close: closeCam, back() { if (!$('veil').hidden) { if ($('mFix').hidden) aim(goal); else closeFix('') } else if (!$('logp').hidden) $('unlog').click(); else if (mode === 'hold') resume(); else return false; return true } };
+globalThis.counter = { get mode() { return mode }, open: openCam, close: closeCam, back() { if (!$('veil').hidden) { if ($('mFix').hidden) aim(goal); else closeFix('') } else if (!$('logp').hidden) $('unlog').click(); else if (mode === 'hold') resume(); else return false; return true }, look: hold };
 addEventListener('keydown', e => { if (e.key === 'Escape' && counter.back()) e.preventDefault() });
 async function begin() { // straight to the camera when that raises no surprise question
   if (globalThis.ReactNativeWebView) return openCam();

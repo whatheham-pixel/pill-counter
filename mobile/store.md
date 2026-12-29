@@ -13,12 +13,12 @@
 
 把藥丸平鋪在桌上，鏡頭對準，顆數就會即時跳出來。
 
-・即時計數：不用拍照，拿穩就看到數字
-・定格核對：每一顆都圈起來編號，兩指放大就能逐顆看清楚
+・拍照數：拍一張，馬上算出這張有幾顆
+・即時數：不用拍照，鏡頭對著就一直數
+・逐顆核對：每一顆都圈起來編號，兩指放大就能看清楚
 ・雙色膠囊、緊貼排列也能數
 ・設定目標顆數，直接看還差幾顆
 ・分批累計，數很多的時候不用自己加
-・也能數相簿裡的照片
 ・全部在手機裡運算，沒有網路也能用，不用註冊
 ・數錯了可以按「數錯了」回報，幫助它變得更準
 
@@ -34,7 +34,7 @@
 
 ## 給審核人員的備註（英文）
 
-No sign-in is needed. The app opens the camera at once and counts live; if the camera is not allowed it shows a built-in demo picture that is counted live. To test it, point the phone at a few pills, capsules or similar small objects lying flat; tap the blue button 定格 (freeze) to check the result, then 儲存 (save) or 繼續數 (keep counting). 選照片 counts a photo from the library; 紀錄 shows saved counts.
+No sign-in is needed. The app opens the camera at once. It has two ways to count, chosen with the buttons beside the big blue one: 即時數 (live) counts while the camera looks, 拍照數 (photo) counts one picture after the shutter button 拍照 is pressed; if the camera is not allowed it shows a built-in demo picture that is counted live. To test it, point the phone at a few pills, capsules or similar small objects lying flat; tap the blue button 定格 (freeze) to check the result, then 儲存 (save) or 繼續數 (keep counting). 紀錄 shows saved counts.
 
 All counting runs on the device with a neural network that ships inside the app; it works in airplane mode. The only upload is optional: after freezing, 數錯了 (report a miscount) asks for the correct number and sends that single photo when the user taps 送出 (send).
 
