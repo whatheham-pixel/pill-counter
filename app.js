@@ -197,7 +197,24 @@ function count(n, s) {
   const g = mode === 'demo' ? 0 : goal, look = s === 'wait' ? 'wait' : g && n === g ? 'even' : 'ok'; if (num.dataset.s !== look) num.dataset.s = look;
   const a = mode === 'demo' ? '這是示範，按「數藥」開始' : g ? n === g ? '剛好' : n < g ? `還差 ${g - n} 顆` : `多了 ${n - g} 顆` : s === 'hold' ? held.right != null ? '已回報，謝謝' : '兩指放大，看看有沒有漏掉' : s === 'ok' ? '數量穩定' : '確認中，請拿穩';
   if ($('st').textContent !== a) $('st').textContent = a;
-  const b = g ? `目標 ${g}` : '設目標', t = $('goalt'); if (t.textContent !== b) t.textContent = b; $('goalb').classList.toggle('on', !!g); $('goalb').hidden = mode === 'demo' || !g && s === 'hold';
+  const b = !g ? '設目標' : s === 'hold' || n === g ? `目標 ${g}` : '改目標', t = $('goalt'); if (t.textContent !== b) t.textContent = b; $('goalb').hidden = mode === 'demo' || !g && s === 'hold'; dial(n, g);
+}
+const marks = new Map; let dialed = '', last = 0;
+function dial(n, g) { // the scale beside the count
+  const d = $('dial'), num = $('num'), key = [n, g, mode, d.clientWidth, num.offsetWidth].join(); if (key === dialed) return; dialed = key; if (mode === 'hold') return;
+  const edge = Math.min(d.clientWidth, 380) / 2, half = num.offsetWidth / 2, far = g && g !== n ? Math.sign(g - n) : 0, f = $('flag'), want = new Map, wide = v => String(v).length * 20;
+  f.hidden = !far; let room = edge; if (far) { f.firstElementChild.textContent = g; f.setAttribute('aria-label', `目標 ${g} 顆，改目標`); const w = f.offsetWidth / 2; f.style.setProperty('--x', far * (edge - w + 4) + 'px'); room = edge - 2 * w - 4 }
+  for (const side of [-1, 1]) for (let k = 1, x = half + 11; k < 4; k++) { // outwards, for as long as there is room
+    const v = n + side * k, size = [1, .78, .62][k - 1], w = wide(v) * size; if (v < 0 || far && v === g || x + w > (side === far ? room : edge)) break;
+    want.set(v, [side * (x + w / 2), size, [1, .85, .7][k - 1]]); x += w + 9;
+  }
+  const slot = by => by ? Math.sign(by) * Math.min(edge, half + 40 * Math.abs(by)) + 'px' : '0px';
+  for (const [v, e] of marks) if (!want.has(v)) { marks.delete(v); e.classList.add('off'); e.style.setProperty('--x', slot(v - n)); setTimeout(() => e.remove(), 300) }
+  for (const [v, [x, size, o]] of want) {
+    let e = marks.get(v); if (!e) { e = document.createElement('span'); e.className = 'k'; e.ariaHidden = 'true'; e.textContent = v; e.style.setProperty('--x', slot(v - last)); d.append(e); marks.set(v, e); e.offsetWidth }
+    e.style.setProperty('--x', x + 'px'); e.style.setProperty('--s', size); e.style.setProperty('--o', o);
+  }
+  last = n; $('rule').style.setProperty('--c', n);
 }
 function warn(t) { const w = $('warn'); w.hidden = !t; if (t && w.textContent !== t) w.textContent = t }
 let quiet = 0; function say(t, ms) { clearTimeout(quiet); $('msg').hidden = !t; $('msg').textContent = t || ''; if (t && ms) quiet = setTimeout(() => say(''), ms) }
@@ -313,7 +330,7 @@ function live(m, label) { mode = m; cancelAnimationFrame(glide); lay(); setZoom(
 function closeCam() { quit(); vid.pause(); vid.srcObject = null; $('torch').setAttribute('aria-pressed', 'false'); live('demo', '示範畫面') }
 function panel() {
   card(''); const h = mode === 'hold', run = mode === 'camera'; $('mLive').hidden = h; $('mHold').hidden = !h; $('cam').hidden = run; $('hold').hidden = !run; $('again').hidden = !h; $('ke').hidden = !h; $('tag').hidden = mode !== 'demo';
-  $('againt').textContent = stream ? '繼續數' : '返回'; stage.dataset.state = h ? 'counting' : run ? 'live' : 'demo'; sums(); dispatchEvent(new Event('mode'));
+  $('againt').textContent = stream ? '繼續數' : '返回'; app.dataset.mode = mode; stage.dataset.state = h ? 'counting' : run ? 'live' : 'demo'; sums(); dispatchEvent(new Event('mode'));
 }
 function card(id) { // one question at a time; the keyboard may shrink the window, the picture stays as it is
   for (const c of ['mGoal', 'mFix']) $(c).hidden = c !== id; $('veil').hidden = !id; app.style.height = id ? app.offsetHeight + 'px' : ''; if (!id) scrollTo(0, 0);
@@ -358,7 +375,7 @@ $('log').onclick = () => { resting = true; vid.pause(); list(); $('logp').hidden
 $('unlog').onclick = () => { $('logp').hidden = true; resting = false; if (mode === 'camera') resume(); else if (mode === 'demo' && engine) openCam() };
 
 // ---------- target ----------
-$('line').onclick = () => { if ($('goalb').hidden) return; say(''); // the whole line, because the words in front of the button keep changing length
+$('flag').onclick = $('line').onclick = () => { if ($('goalb').hidden) return; say(''); // the whole line, because the words in front of the button keep changing length
   card('mGoal'); $('goal').value = goal || ''; $('goal').focus() };
 const aim = n => { goal = n; store.set('goal', n || ''); $('goal').blur(); card(''); if (mode === 'hold') drawHold() };
 $('mGoal').onsubmit = e => { e.preventDefault(); const n = Math.round(+$('goal').value); aim(n > 0 && n < 1000 ? n : 0) };
@@ -411,7 +428,7 @@ addEventListener('online', flush);
 // ---------- start ----------
 new ResizeObserver(fit).observe(stage); sums(); list();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'camera' && !resting) vid.play().catch(() => { }) });
-const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=20';
+const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=21';
 // for the phone shell: what the page is doing, and what its buttons do
 globalThis.counter = { get mode() { return mode }, open: openCam, close: closeCam, back() { if (!$('veil').hidden) { if ($('mFix').hidden) aim(goal); else closeFix('') } else if (!$('logp').hidden) $('unlog').click(); else if (mode === 'hold') resume(); else return false; return true } };
 addEventListener('keydown', e => { if (e.key === 'Escape' && counter.back()) e.preventDefault() });
