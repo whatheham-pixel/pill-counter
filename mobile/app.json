@@ -22,7 +22,7 @@
         "android.permission.CAMERA"
       ],
       "adaptiveIcon": {
-        "backgroundColor": "#1748d4",
+        "backgroundColor": "#1a1a1a",
         "foregroundImage": "./assets/icon-front.png",
         "monochromeImage": "./assets/icon-mono.png"
       },
@@ -37,11 +37,11 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#1748d4",
+          "backgroundColor": "#edf1f5",
           "image": "./assets/splash.png",
           "imageWidth": 180,
           "dark": {
-            "backgroundColor": "#0b1f66",
+            "backgroundColor": "#0f1826",
             "image": "./assets/splash.png"
           }
         }
