@@ -8,7 +8,7 @@ const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('pill.'
 // ---------- state ----------
 let mode = 'demo';          // demo | camera | video | hold
 let engine = null, busy = false, stream = null, demo = null, heldFrom = 'demo';
-let hist = [], times = [], ms = 0, wasStable = false, loopId = 0;
+let hist = [], times = [], ms = 0, wasStable = false, loopId = 0, era = 0, shape = ''; // era goes up when results still on their way no longer fit the picture
 let held = { img: null, dets: [], odd: [], live: 0, right: null, src: null, auto: null, tapped: false };
 let batches = store.get('batches', []);
 $('goal').value = store.get('goal', ''); $('sens').value = store.get('sens', 50);
@@ -34,6 +34,12 @@ function drawDemo(t) {
   const [, , cw, ch] = cover(demo.width, demo.height), z = .93, sw = cw * z, sh = ch * z;
   const x = (demo.width - sw) * (.5 + .5 * Math.sin(a) * Math.min(1, 26 / Math.max(1, (demo.width - sw) / 2))), y = (demo.height - sh) * (.5 + .5 * Math.cos(a * .8) * Math.min(1, 26 / Math.max(1, (demo.height - sh) / 2)));
   pc.drawImage(demo, x, y, sw, sh, 0, 0, pic.width, pic.height);
+}
+function drawLive() { // iPhones can show a camera picture that has just turned at the wrong size, so the frame is drawn here, exactly as it is counted
+  if (vid.readyState < 2 || !vid.videoWidth) return; const d = Math.min(2, devicePixelRatio || 1), [w, h] = box(), now = vid.videoWidth + 'x' + vid.videoHeight;
+  if (now !== shape) { shape = now; era++; tracks = []; view = null; best = null; hist = [] } // turned: rings of the old picture mean nothing on the new one
+  if (pic.width !== Math.round(w * d) || pic.height !== Math.round(h * d)) { pic.width = Math.round(w * d); pic.height = Math.round(h * d) }
+  if (mode === 'video') pc.clearRect(0, 0, pic.width, pic.height); pc.setTransform(pic.width, 0, 0, pic.width, 0, 0); source(pc); pc.setTransform(1, 0, 0, 1, 0, 0);
 }
 function grabRect(v, px) { // window v {x,y,w,h} at px pixels per stage width -> RGBA; sides are multiples of 32 so nothing is stretched
   const W = Math.max(96, Math.ceil(v.w * px / 32 - .01) * 32), H = Math.max(96, Math.ceil(v.h * px / 32 - .01) * 32), x = v.x + v.w / 2 - W / px / 2, y = v.y + v.h / 2 - H / px / 2;
@@ -135,18 +141,18 @@ const room = () => rate ? Math.min(700e3, Math.max(90e3, rate * GOAL)) : 200e3; 
 async function tick(t) {
   if (mode === 'hold') return; if (mode === 'demo') drawDemo(t);
   if (!engine || busy || document.hidden || (mode !== 'demo' && vid.readyState < 2)) return;
-  busy = true; const at = mode, cut = thr() * LOW;
+  busy = true; const at = era, cut = thr() * LOW;
   try {
     const all = stageRect(), most = Math.sqrt(room() / all.h); turn++;
     if (!view) { // try a few zoom levels on the whole picture, keep the one the model is surest about
-      const step = turn % 3, r = await look(all, Math.min(Math.sqrt(900e3 / all.h), [430, 720, 1060][step]), cut); if (at !== mode) return;
+      const step = turn % 3, r = await look(all, Math.min(Math.sqrt(900e3 / all.h), [430, 720, 1060][step]), cut); if (at !== era) return;
       const { keep } = agree(r.dets), s = sureness(keep); if (!best || s > best.s * 1.1) best = { s, keep }; show(best.keep, []);
       if (step === 2) { if (best.keep.length) { tracks = best.keep; view = windowOn(best.keep); lost = 0 } best = null }
     } else if (turn % 12 === 0) { // now and then glance at the whole picture for pills outside the window
-      const seen = agree(tracks).keep, px = seen.length ? Math.min(most, BMID / median(seen.map(p => p[3]))) : most, r = await look(all, px, cut); if (at !== mode) return;
+      const seen = agree(tracks).keep, px = seen.length ? Math.min(most, BMID / median(seen.map(p => p[3]))) : most, r = await look(all, px, cut); if (at !== era) return;
       const { keep } = agree(r.dets), sure = keep.filter(p => p[5] > SURE); if (sure.length) { const w = windowOn([...seen, ...sure]), x = Math.min(view.x, w.x), y = Math.min(view.y, w.y); view = { x, y, w: Math.max(view.x + view.w, w.x + w.w) - x, h: Math.max(view.y + view.h, w.y + w.h) - y } }
     } else {
-      const known = agree(tracks).keep, r = await look(view, known.length ? pxFor(view, known, room()) : most, cut); if (at !== mode) return;
+      const known = agree(tracks).keep, r = await look(view, known.length ? pxFor(view, known, room()) : most, cut); if (at !== era) return;
       const { keep, odd } = agree(follow(r.dets, r)); show(keep, odd);
       if (keep.length) { lost = 0; const w = windowOn(keep), out = w.x < view.x - .01 || w.y < view.y - .01 || w.x + w.w > view.x + view.w + .01 || w.y + w.h > view.y + view.h + .01; if (out || w.w * w.h < view.w * view.h * .7) view = w } else if (++lost > 4) { view = null; tracks = [] }
       if (turn % 90 === 0 && keep.length && median(keep.map(p => p[5])) < .5) view = null; // unsure for a while: look for a better zoom
@@ -157,7 +163,7 @@ async function tick(t) {
 }
 function loop() {
   const id = ++loopId;
-  const step = t => { if (id !== loopId) return; tick(t); next() };
+  const step = t => { if (id !== loopId) return; if (mode === 'camera' || mode === 'video') drawLive(); tick(t); next() };
   const next = () => { if ((mode === 'camera' || mode === 'video') && vid.requestVideoFrameCallback && !vid.paused) { let done = false; const go = t => { if (!done) { done = true; step(t) } }; vid.requestVideoFrameCallback(go); setTimeout(() => go(performance.now()), 120) } else requestAnimationFrame(step) };
   next();
 }
@@ -216,8 +222,8 @@ function merge(L) { // the same pill in several looks: scores average, a look th
 const total = () => held.right ?? held.dets.length;
 async function hold(img, label, src = null) {
   if (!engine) return; const from = mode; held = { img, dets: [], odd: [], live: from === 'hold' || !hist.length ? null : median(hist.slice(-9)), right: null, src, auto: null, tapped: false, how: from === 'hold' ? held.how : src ? 'photo' : from }; $('fix').disabled = true;
-  if (from !== 'hold') heldFrom = from; mode = 'hold'; loopId++; vid.pause();
-  pic.width = img.width; pic.height = img.height; pc.drawImage(img, 0, 0); vid.hidden = true; pic.hidden = false; oc.clearRect(0, 0, over.width, over.height);
+  if (from !== 'hold') heldFrom = from; mode = 'hold'; loopId++; era++; vid.pause();
+  pic.width = img.width; pic.height = img.height; pc.drawImage(img, 0, 0); vid.hidden = true; oc.clearRect(0, 0, over.width, over.height);
   $('tag').textContent = label; $('tag').classList.remove('live'); $('torch').hidden = true; warn(''); say(''); panel();
   while (busy) await new Promise(r => setTimeout(r, 8));
   busy = true; try { const r = await careful(); held.dets = order(r.keep); held.odd = r.odd; held.auto = { dets: held.dets, odd: held.odd }; $('fix').disabled = false } catch (e) { say('辨識中斷了：' + e.message) } busy = false; if (mode !== 'hold') return;
@@ -252,7 +258,7 @@ async function openCam() {
     $('torch').hidden = !cap.torch; tr.onended = () => mode === 'camera' && closeCam();
   } catch (e) { stream?.getTracks().forEach(t => t.stop()); stream = null; say(e.name === 'NotFoundError' ? '找不到相機。可以改用照片或影片來數。' : no) }
 }
-function live(m, label) { mode = m; hist = []; times = []; tracks = []; view = null; best = null; wasStable = false; pic.hidden = m !== 'demo'; vid.hidden = m === 'demo'; vid.style.objectFit = m === 'video' ? 'contain' : 'cover'; $('tag').textContent = label; $('tag').classList.toggle('live', m === 'camera'); warn(''); count(0, 'wait'); panel(); loop() }
+function live(m, label) { mode = m; hist = []; times = []; tracks = []; view = null; best = null; wasStable = false; era++; vid.hidden = m === 'demo'; if (m !== 'demo') drawLive(); $('tag').textContent = label; $('tag').classList.toggle('live', m === 'camera'); warn(''); count(0, 'wait'); panel(); loop() }
 function closeCam() { stream?.getTracks().forEach(t => t.stop()); stream = null; vid.pause(); vid.srcObject = null; $('torch').hidden = true; $('torch').setAttribute('aria-pressed', 'false'); live('demo', '示範畫面') }
 function panel() {
   $('mFix').hidden = true; const h = mode === 'hold', run = mode === 'camera' || mode === 'video'; $('mLive').hidden = h; $('mHold').hidden = !h; $('cam').hidden = run; $('hold').hidden = !run; $('stop').hidden = !run; $('stop').textContent = mode === 'video' ? '關閉影片' : '關閉鏡頭'; $('lp').hidden = $('lv').hidden = run;
@@ -343,6 +349,6 @@ addEventListener('online', flush);
 // ---------- start ----------
 new ResizeObserver(fit).observe(stage); sums(); list();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'camera') vid.play().catch(() => { }) });
-const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=12';
+const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=13';
 flush(); startEngine().then(e => { engine = e; $('cam').disabled = false; $('perf').textContent = '模型就緒'; loop() }, e => { $('perf').textContent = '無法啟動'; $('st').textContent = '無法辨識'; say('這個瀏覽器太舊，跑不動辨識模型。請更新系統或改用新版的 Chrome、Safari。（' + e.message + '）') });
 }
