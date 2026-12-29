@@ -17,11 +17,12 @@ $('goal').value = store.get('goal', '');
 // Everything is measured in stage widths: x runs 0..1, y runs 0..tall(). Pills, tracks and the zoom window share this unit.
 const box = () => [stage.clientWidth, stage.clientHeight], tall = () => stage.clientHeight / Math.max(1, stage.clientWidth);
 function cover(sw, sh) { const [w, h] = box(), k = Math.max(w / sw, h / sh); return [(sw - w / k) / 2, (sh - h / k) / 2, w / k, h / k] }
-function source(g) { // draw what the stage shows, in stage units
-  if (mode === 'demo') g.drawImage(pic, 0, 0, 1, tall()); else if (mode === 'hold') g.drawImage(held.img, 0, 0, 1, held.img.height / held.img.width);
+function source(g, px = 1e9) { // draw what the stage shows, in stage units; px: pixels per stage width that are needed
+  if (mode === 'demo' || mode === 'camera' && px <= pic.width) g.drawImage(pic, 0, 0, 1, tall()); // the camera frame is already on the stage: drawing the big one twice makes phones stutter
+  else if (mode === 'hold') g.drawImage(held.img, 0, 0, 1, held.img.height / held.img.width);
   else g.drawImage(vid, ...cover(vid.videoWidth, vid.videoHeight), 0, 0, 1, tall());
 }
-function fit() { const d = Math.min(3, devicePixelRatio || 1), [w, h] = box(); for (const c of [over]) { c.width = w * d; c.height = h * d } if (mode === 'hold') { setZoom(zoom.k, zoom.x, zoom.y); drawHold() } else if (mode === 'demo') drawDemo(performance.now()) }
+function fit() { if (mode === 'hold') { setZoom(zoom.k, zoom.x, zoom.y); drawHold() } else if (mode === 'demo') drawDemo(performance.now()) }
 
 // ---------- sources ----------
 function drawDemo(t) {
@@ -36,16 +37,29 @@ function drawLive() { // iPhones can show a camera picture that has just turned 
   if (vid.readyState < 2 || !vid.videoWidth) return; const d = Math.min(2, devicePixelRatio || 1), [w, h] = box(), now = vid.videoWidth + 'x' + vid.videoHeight;
   if (now !== shape) { shape = now; era++; tracks = []; view = null; best = null; hist = [] } // turned: rings of the old picture mean nothing on the new one
   if (pic.width !== Math.round(w * d) || pic.height !== Math.round(h * d)) { pic.width = Math.round(w * d); pic.height = Math.round(h * d) }
-  pc.setTransform(pic.width, 0, 0, pic.width, 0, 0); source(pc); pc.setTransform(1, 0, 0, 1, 0, 0);
+  pc.setTransform(pic.width, 0, 0, pic.width, 0, 0); source(pc); pc.setTransform(1, 0, 0, 1, 0, 0); drawn.push(performance.now()); while (drawn.length > 40) drawn.shift();
 }
-function grabRect(v, px) { // window v {x,y,w,h} at px pixels per stage width -> RGBA; sides are multiples of 32 so nothing is stretched
+function cut(v, px, c, g) { // window v {x,y,w,h} at px pixels per stage width, drawn on canvas c; sides are multiples of 32 so nothing is stretched
   const W = Math.max(96, Math.ceil(v.w * px / 32 - .01) * 32), H = Math.max(96, Math.ceil(v.h * px / 32 - .01) * 32), x = v.x + v.w / 2 - W / px / 2, y = v.y + v.h / 2 - H / px / 2;
-  if (grab.width !== W || grab.height !== H) { grab.width = W; grab.height = H }
-  gc.setTransform(1, 0, 0, 1, 0, 0); gc.fillStyle = '#5a6272'; gc.fillRect(0, 0, W, H); gc.imageSmoothingQuality = 'medium'; gc.setTransform(px, 0, 0, px, -x * px, -y * px); source(gc);
-  return { im: gc.getImageData(0, 0, W, H), x, y, w: W / px, h: H / px, px };
+  if (c.width !== W || c.height !== H) { c.width = W; c.height = H }
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#5a6272'; g.fillRect(0, 0, W, H); g.imageSmoothingQuality = 'medium'; g.setTransform(px, 0, 0, px, -x * px, -y * px); source(g, px);
+  return { W, H, x, y, w: W / px, h: H / px, px };
 }
-async function look(v, px, cut, flip) { // run the model on a window; pills come back in stage units
-  const g = grabRect(v, px), n = g.im.width * g.im.height, r = await engine.run(g.im.data, g.im.width, g.im.height, cut, flip);
+// Reading pixels back makes the page wait for the whole camera frame, and the live picture stutters. The quick way hands the drawn
+// window to the worker, which reads it there. It is compared with the slow way once for every source and dropped if a phone gets it wrong.
+const off = self.OffscreenCanvas ? new OffscreenCanvas(96, 96) : null; let fc = null, quick = false, checked = ''; try { fc = off?.getContext('2d', { alpha: false }) ?? null } catch {}
+async function compare(key) {
+  checked = key; quick = false; if (!fc || !engine.see) return;
+  try {
+    const v = stageRect(), g = cut(v, 128, grab, gc), a = gc.getImageData(0, 0, g.W, g.H).data; cut(v, 128, off, fc); const b = await engine.see(off.transferToImageBitmap(), g.W, g.H);
+    let lo = 255, hi = 0, d = 0; for (let i = 0; i < a.length; i++) if (i % 4 < 3) { d += Math.abs(a[i] - b[i]); if (a[i] < lo) lo = a[i]; if (a[i] > hi) hi = a[i] }
+    if (hi - lo < 40) checked = ''; else quick = d / (a.length * .75) < 9; // a blank picture proves nothing: ask again on the next frame
+  } catch { quick = false }
+}
+async function look(v, px, low, flip) { // run the model on a window; pills come back in stage units
+  let g, r; if (quick && mode !== 'hold') try { g = cut(v, px, off, fc); r = await engine.runPic(off.transferToImageBitmap(), g.W, g.H, low, flip) } catch { quick = false; r = null }
+  if (!r) { g = cut(v, px, grab, gc); r = await engine.run(gc.getImageData(0, 0, g.W, g.H).data, g.W, g.H, low, flip) }
+  const n = g.W * g.H;
   if (!flip) { rate = rate ? rate * .8 + n / r.ms * .2 : n / r.ms; ms = ms ? ms * .8 + r.ms * .2 : r.ms }
   return { ...g, dets: r.dets.map(p => { const q = [...p]; q[0] = g.x + p[0] / px; q[1] = g.y + p[1] / px; q[2] /= px; q[3] /= px; return q }) };
 }
@@ -122,7 +136,7 @@ function pair(A, B, max) { // greedy nearest match, in units of pill size
 let tracks = []; // stage-relative pills with a running score, colours as last seen
 function follow(n, v) { // pills found in window v -> all tracked pills with steadied scores
   const first = pair(tracks, n, 1.1);
-  if (first.length > 2) { const dx = median(first.map(([i, j]) => n[j][0] - tracks[i][0])), dy = median(first.map(([i, j]) => n[j][1] - tracks[i][1])); for (const t of tracks) { t[0] += dx; t[1] += dy } } // hand shake moves everything together
+  if (first.length > 2) { const dx = median(first.map(([i, j]) => n[j][0] - tracks[i][0])), dy = median(first.map(([i, j]) => n[j][1] - tracks[i][1])); if (Math.hypot(dx, dy) > .004) moved = performance.now(); for (const t of tracks) { t[0] += dx; t[1] += dy } } else moved = performance.now(); // hand shake moves everything together
   const m = first.length > 2 ? pair(tracks, n, .8) : first, used = new Set, A = .3, next = [], got = new Map(m.map(([i, j]) => (used.add(j), [i, j])));
   tracks.forEach((t, i) => {
     if (got.has(i)) { const q = n[got.get(i)]; next.push([q[0], q[1], t[2] * .6 + q[2] * .4, t[3] * .6 + q[3] * .4, q[4], t[5] * (1 - A) + q[5] * A, ...q.slice(6)]) }
@@ -133,29 +147,31 @@ function follow(n, v) { // pills found in window v -> all tracked pills with ste
 }
 
 // ---------- live loop: always the newest frame, never a queue ----------
-let view = null, rate = 0, turn = 0, best = null, lost = 0; // view: the zoomed window; null while searching for the right zoom
+let view = null, rate = 0, turn = 0, best = null, lost = 0, moved = 0, began = 0, drawn = [], told = 0; // view: the zoomed window; null while searching for the right zoom
 const room = () => rate ? Math.min(700e3, Math.max(90e3, rate * GOAL)) : 200e3; // pixels this phone can read in GOAL milliseconds
 async function tick(t) {
   if (mode === 'hold') return; if (mode === 'demo') drawDemo(t);
   if (!engine || busy || document.hidden || (mode !== 'demo' && vid.readyState < 2)) return;
-  busy = true; const at = era, cut = TH * LOW;
+  if (wasStable && mode === 'camera' && t - moved > 1200 && t - began < 90) return; // nothing moves: rest between looks, so the phone stays cool
+  busy = true; began = t; const low = TH * LOW, key = loopId + mode + shape;
   try {
+    if (checked !== key) await compare(key); const at = era; if (mode === 'hold') return;
     const all = stageRect(), most = Math.sqrt(room() / all.h); turn++;
     if (!view) { // try a few zoom levels on the whole picture, keep the one the model is surest about
-      const step = turn % 3, r = await look(all, Math.min(Math.sqrt(900e3 / all.h), [430, 720, 1060][step]), cut); if (at !== era) return;
+      const step = turn % 3, r = await look(all, Math.min(Math.sqrt(900e3 / all.h), [430, 720, 1060][step]), low); if (at !== era) return;
       const { keep } = agree(r.dets), s = sureness(keep); if (!best || s > best.s * 1.1) best = { s, keep }; show(best.keep, []);
       if (step === 2) { if (best.keep.length) { tracks = best.keep; view = windowOn(best.keep); lost = 0 } best = null }
     } else if (turn % 12 === 0) { // now and then glance at the whole picture for pills outside the window
-      const seen = agree(tracks).keep, px = seen.length ? Math.min(most, BMID / median(seen.map(p => p[3]))) : most, r = await look(all, px, cut); if (at !== era) return;
+      const seen = agree(tracks).keep, px = seen.length ? Math.min(most, BMID / median(seen.map(p => p[3]))) : most, r = await look(all, px, low); if (at !== era) return;
       const { keep } = agree(r.dets), sure = keep.filter(p => p[5] > SURE); if (sure.length) { const w = windowOn([...seen, ...sure]), x = Math.min(view.x, w.x), y = Math.min(view.y, w.y); view = { x, y, w: Math.max(view.x + view.w, w.x + w.w) - x, h: Math.max(view.y + view.h, w.y + w.h) - y } }
     } else {
-      const known = agree(tracks).keep, r = await look(view, known.length ? pxFor(view, known, room()) : most, cut); if (at !== era) return;
+      const known = agree(tracks).keep, r = await look(view, known.length ? pxFor(view, known, room()) : most, low); if (at !== era) return;
       const { keep, odd } = agree(follow(r.dets, r)); show(keep, odd);
       if (keep.length) { lost = 0; const w = windowOn(keep), out = w.x < view.x - .01 || w.y < view.y - .01 || w.x + w.w > view.x + view.w + .01 || w.y + w.h > view.y + view.h + .01; if (out || w.w * w.h < view.w * view.h * .7) view = w } else if (++lost > 4) { view = null; tracks = [] }
       if (turn % 90 === 0 && keep.length && median(keep.map(p => p[5])) < .5) view = null; // unsure for a while: look for a better zoom
     }
-    times.push(performance.now()); while (times.length > 20) times.shift();
-    if (times.length > 3) $('perf').textContent = `每張 ${Math.max(1, Math.round(ms))} 毫秒・每秒 ${Math.round((times.length - 1) * 1000 / (times.at(-1) - times[0]))} 次`;
+    const now = performance.now(), per = l => Math.round((l.length - 1) * 1000 / (l.at(-1) - l[0])); times.push(now); while (times.length > 20) times.shift();
+    if (times.length > 3 && now - told > 500) { told = now; $('perf').textContent = `每張 ${Math.max(1, Math.round(ms))} 毫秒・每秒數 ${per(times)} 次` + (mode === 'camera' && drawn.length > 9 ? `・畫面 ${per(drawn)} 格` : '') }
   } catch (e) { say('辨識中斷了：' + e.message) } finally { busy = false }
 }
 function loop() {
@@ -173,18 +189,19 @@ function show(d, odd) {
   warn(near && mode !== 'demo' ? '有藥丸太靠近邊緣，請讓全部都在畫面裡' : ''); paint(d, false, odd);
 }
 function count(n, s) {
-  $('num').textContent = n; $('num').classList.toggle('long', n > 99);
+  if ($('num').textContent !== '' + n) { $('num').textContent = n; $('num').classList.toggle('long', n > 99) }
   const g = mode === 'demo' ? 0 : +$('goal').value || 0, sd = $('side'); let a, b, c = '';
   if (g) { a = n === g ? '剛好' : n < g ? `還差 ${g - n} 顆` : `多了 ${n - g} 顆`; b = s === 'wait' ? `目標 ${g}・確認中` : `目標 ${g} 顆`; c = s === 'wait' ? '' : n === g ? 'ok' : 'bad' }
   else if (s === 'hold') { a = '共 ' + n + ' 顆'; b = held.right != null ? '已勘誤' : '定格，可放大核對'; c = 'ok' }
   else { a = s === 'ok' ? '數量穩定' : '確認中'; b = s === 'ok' ? '可以定格核對' : '請稍微拿穩'; c = s }
-  if ($('st').textContent !== a) $('st').textContent = a; if ($('st2').textContent !== b) $('st2').textContent = b; sd.className = 's ' + c;
+  if ($('st').textContent !== a) $('st').textContent = a; if ($('st2').textContent !== b) $('st2').textContent = b; if (sd.className !== 's ' + c) sd.className = 's ' + c;
 }
 function warn(t) { const w = $('warn'); w.hidden = !t; if (t && w.textContent !== t) w.textContent = t }
 function say(t) { $('msg').hidden = !t; $('msg').textContent = t || '' }
 
 // ---------- drawing ----------
 function paint(d, numbers, odd = []) {
+  const s = Math.min(numbers ? 3 : 2, devicePixelRatio || 1), [bw, bh] = box(); if (over.width !== Math.round(bw * s) || over.height !== Math.round(bh * s)) { over.width = Math.round(bw * s); over.height = Math.round(bh * s) } // live rings: fewer pixels to fill
   const W = over.width, H = over.height, dp = W / Math.max(1, stage.clientWidth), kx = W * zoom.k, ky = kx, ox = zoom.x * dp, oy = zoom.y * dp; oc.clearRect(0, 0, W, H);
   oc.textAlign = 'center'; oc.textBaseline = 'middle';
   oc.setLineDash([6 * dp, 5 * dp]); for (const p of odd) { oc.beginPath(); oc.ellipse(p[0] * kx + ox, p[1] * ky + oy, p[2] * kx, p[3] * ky, p[4], 0, 7); oc.lineWidth = 4.5 * dp; oc.strokeStyle = '#0b1f66b0'; oc.stroke(); oc.lineWidth = 2.4 * dp; oc.strokeStyle = '#ffd9d4'; oc.stroke() } oc.setLineDash([]);
@@ -377,6 +394,6 @@ addEventListener('online', flush);
 // ---------- start ----------
 new ResizeObserver(fit).observe(stage); sums(); list();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'camera') vid.play().catch(() => { }) });
-const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=18';
+const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=19';
 flush(); startEngine().then(e => { engine = e; $('cam').disabled = false; $('perf').textContent = '模型就緒'; loop() }, e => { $('perf').textContent = '無法啟動'; $('st').textContent = '無法辨識'; say('這個瀏覽器太舊，跑不動辨識模型。請更新系統或改用新版的 Chrome、Safari。（' + e.message + '）') });
 }

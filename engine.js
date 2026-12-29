@@ -36,11 +36,15 @@ async function startEngine() {
   const un = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer;
   const msg = { base: un(WASM), fast: un(WASM_FAST), weights: un(MODEL), cfg: CFG };
   try {
-    const src = `const core=(${pillCore})();onmessage=async({data:m})=>{try{if(m.init){await core.init(m.init);postMessage({ok:1})}else postMessage(core.run(new Uint8ClampedArray(m.b),m.w,m.h,m.t,m.n,m.f))}catch(e){postMessage({err:e.message||String(e)})}}`;
+    const src = `const core=(${pillCore})();let cv,cx;const read=(p,w,h)=>{if(!cv||cv.width!==w||cv.height!==h){cv=new OffscreenCanvas(w,h);cx=cv.getContext('2d',{willReadFrequently:true})}cx.drawImage(p,0,0);p.close();return cx.getImageData(0,0,w,h).data};onmessage=async({data:m})=>{try{if(m.init){await core.init(m.init);postMessage({ok:1})}else if(m.see){const d=read(m.see,m.w,m.h);postMessage({b:d.buffer},[d.buffer])}else postMessage(core.run(m.p?read(m.p,m.w,m.h):new Uint8ClampedArray(m.b),m.w,m.h,m.t,m.n,m.f))}catch(e){postMessage({err:e.message||String(e)})}}`;
     const w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
     const ask = (m, tr) => new Promise((ok, no) => { w.onmessage = ({ data }) => data.err ? no(new Error(data.err)) : ok(data); w.onerror = e => no(new Error(e.message || 'worker')); w.postMessage(m, tr || []) });
     await Promise.race([ask({ init: msg }), new Promise((_, no) => setTimeout(() => no(new Error('worker 逾時')), 8000))]);
-    return { run: (d, w_, h, t, f) => ask({ b: d.buffer, w: w_, h, t, f, n: NMS }, [d.buffer]) };
+    return {
+      run: (d, w_, h, t, f) => ask({ b: d.buffer, w: w_, h, t, f, n: NMS }, [d.buffer]),
+      runPic: (p, w_, h, t, f) => ask({ p, w: w_, h, t, f, n: NMS }, [p]), // the worker reads the pixels itself, so the page keeps drawing
+      see: async (p, w_, h) => new Uint8ClampedArray((await ask({ see: p, w: w_, h }, [p])).b) // what the worker gets to see
+    };
   } catch (err) { // no worker here: same engine on the page itself
     const core = pillCore(); await core.init(msg); return { run: async (d, w, h, t, f) => core.run(d, w, h, t, NMS, f) };
   }
