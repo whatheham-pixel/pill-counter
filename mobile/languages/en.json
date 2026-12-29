@@ -1,0 +1,9 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Pill Counter",
+    "NSCameraUsageDescription": "The camera is used to count pills, live or from a photo you take. Pictures are processed only on this phone."
+  },
+  "android": {
+    "app_name": "Pill Counter"
+  }
+}

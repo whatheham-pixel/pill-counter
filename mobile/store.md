@@ -27,6 +27,94 @@
 ・底色和藥丸要分得開，白色藥丸放深色底最準
 ・數藥仔是輔助計數的工具，不是醫療器材，有可能數錯。請再由人核對一次，不要直接當作配藥或服藥的依據
 
+## 商店文字（英文，1.1 版用）
+
+- **名稱**：Pill Counter: Live Camera
+- **副標題**：Count by camera, works offline
+- **關鍵字**：tablet,capsule,pharmacy,pharmacist,medicine,medication,count,inventory,vet,tray,dispense,offline
+- **宣傳文字**：Point the camera at your pills and the count is there. Everything runs on your phone, even without a connection.
+- **隱私權／支援網址**：https://whatheham-pixel.github.io/pill-counter/privacy-en.html
+
+**介紹**
+
+Lay the pills flat, point the camera, and the count is there.
+
+• Live: no photo needed, it counts while the camera looks
+• Photo: take one picture and get its count
+• Every pill is circled and numbered, so you can zoom in and check
+• Counts two-color capsules, even lined up side by side
+• Set a target and see how many are still missing
+• Add up batches when there are too many for one tray
+• Keeps a history of your counts
+• Runs entirely on your phone. No connection, no account
+• Tap Miscount to report a wrong count and help it improve
+
+Good to know:
+• Count one kind of pill at a time, laid flat, not stacked
+• Use a background that stands out. White pills count best on a dark one
+• Pill Counter is a counting aid, not a medical device, and it can be wrong. Have a person check the number. Do not dispense or take medicine by it alone.
+
+## 商店文字（日文，1.1 版用）
+
+- **名稱**：錠剤カウンター：カメラで数える
+- **副標題**：かざすだけで個数がわかる。オフライン対応
+- **關鍵字**：薬,錠剤,カプセル,薬局,薬剤師,調剤,計数,数える,個数,棚卸,服薬,ピル,オフライン
+- **宣傳文字**：カメラを薬に向けるだけで、すぐに個数がわかります。処理はすべて端末の中。通信がなくても使えます。
+- **隱私權／支援網址**：https://whatheham-pixel.github.io/pill-counter/privacy-ja.html
+
+**介紹**
+
+薬を平らに並べてカメラを向けるだけで、個数がすぐにわかります。
+
+・ライブ：写真を撮らなくても、カメラを向けている間ずっと数えます
+・写真：1枚撮ると、その写真の個数を数えます
+・一つひとつに印と番号が付くので、拡大して確認できます
+・2色カプセルや、すき間なく並んだ薬にも対応
+・目標の個数を決めると、あと何個かを表示
+・一度に並べきれないときは、分けて数えて自動で合計
+・数えた履歴が残ります
+・処理はすべて端末の中。通信も登録も不要です
+・「数え間違い」から報告すると、認識の改善に役立ちます
+
+お使いのときは：
+・1種類ずつ、重ならないように平らに並べてください
+・薬と違う色の台に置いてください。白い薬は暗い色の台が最適です
+・錠剤カウンターは数えるのを助ける道具で、医療機器ではありません。間違えることがあります。個数は必ず人が確認し、これだけを頼りに調剤や服薬をしないでください
+
+## 商店文字（韓文，1.1 版用）
+
+- **名稱**：알약 세기: 카메라 카운터
+- **副標題**：비추면 바로 몇 알인지, 인터넷 없이도
+- **關鍵字**：알약,약,캡슐,정제,약국,약사,조제,개수,카운트,재고,복약,알약계수,오프라인
+- **宣傳文字**：카메라를 알약에 비추면 바로 몇 알인지 알 수 있어요. 모두 휴대폰 안에서 처리해 인터넷이 없어도 됩니다.
+- **隱私權／支援網址**：https://whatheham-pixel.github.io/pill-counter/privacy-ko.html
+
+**介紹**
+
+알약을 평평하게 펼치고 카메라를 비추면 바로 몇 알인지 나옵니다.
+
+・실시간: 사진을 찍지 않아도 비추는 동안 계속 세요
+・사진: 한 장 찍으면 그 사진의 개수를 세요
+・한 알 한 알 표시하고 번호를 붙여, 확대해서 확인할 수 있어요
+・두 가지 색 캡슐, 나란히 붙은 알약도 셉니다
+・목표 개수를 정하면 몇 알 부족한지 보여요
+・많을 때는 나눠 세고 자동으로 합산
+・센 기록이 남아요
+・모두 휴대폰 안에서 처리. 인터넷도 가입도 필요 없어요
+・‘잘못 셌어요’로 알려 주시면 더 정확해지는 데 도움이 됩니다
+
+사용할 때:
+・한 번에 한 종류씩, 겹치지 않게 평평하게 놓으세요
+・알약과 다른 색 바닥이 좋아요. 흰 알약은 어두운 바닥에서 가장 정확해요
+・알약 세기는 개수 세기를 돕는 도구이며 의료기기가 아닙니다. 틀릴 수 있으니 반드시 사람이 다시 확인하고, 이것만 믿고 조제하거나 복용하지 마세요
+
+**這版更新了什麼**
+
+- 中文：新增英文、日文、韓文介面，會照手機語言自動切換。
+- 英文：Now in English, Japanese and Korean. The app follows your phone’s language.
+- 日文：日本語・英語・韓国語に対応しました。端末の言語に合わせて切り替わります。
+- 韓文：한국어, 영어, 일본어를 지원합니다. 휴대폰 언어에 맞춰 바뀝니다.
+
 ## 網址
 
 - 隱私權：https://whatheham-pixel.github.io/pill-counter/privacy.html
@@ -52,5 +140,6 @@ The app only counts objects. It does not identify medicines, give dosage advice,
 ## 進度
 
 - [x] 1.0（建置版本 4）12/29 19:56 送審。免費，147 個國家地區（先不含中國大陸和歐盟），4+，審過自動上架
+- [ ] 1.1（英、日、韓文）：1.0 審過後，包新版、填三種語言的商店文字和截圖，再送
 - [ ] 換一把新的 API 金鑰（現在這把曾貼在對話裡）
 - [ ] 歐盟：先申報是不是商家，才能上架

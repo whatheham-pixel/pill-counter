@@ -14,6 +14,7 @@
 <style>
 @font-face{font-family:Overpass;font-weight:700;src:url(overpass.woff2) format('woff2');unicode-range:U+20-7E}
 :root{color-scheme:light dark;--bg:light-dark(#edf1f5,#0f1826);--ink:light-dark(#10233f,#eaf1fa);--mute:light-dark(#4f5f76,#a9b8cd);--card:light-dark(#fff,#1c2b41);--edge:light-dark(#cbd7e4,#2c405c);--well:light-dark(#dbe4ec,#17253a);--line:light-dark(#dbe4ee,#2f425d);--blue:#1d6fe0;--num:light-dark(#1d6fe0,#74adff);--flag:#ffc23d;--sans:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;--fig:Overpass,var(--sans)}
+:root:lang(ja){--sans:-apple-system,"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;word-break:auto-phrase}:root:lang(ko){--sans:-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;word-break:keep-all}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;overflow:hidden}
@@ -37,7 +38,8 @@ button{cursor:pointer;touch-action:manipulation}
 .tag{position:absolute;right:12px;top:15px;z-index:3;padding:5px 12px;font-size:15px;pointer-events:none}
 .chips{position:absolute;left:10px;right:10px;top:10px;z-index:4;display:flex;gap:8px;pointer-events:none}
 .chips .gap{flex:1}
-.chip{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 15px;border:0;pointer-events:auto}
+.chip{display:flex;align-items:center;white-space:nowrap;gap:6px;min-height:44px;padding:0 15px;border:0;pointer-events:auto}
+@media (max-width:350px){.chip{padding:0 9px}.chips{gap:6px}}
 .chip[aria-pressed=true]{background:var(--blue);color:#fff}
 .low{position:absolute;left:10px;right:10px;bottom:10px;z-index:3;display:grid;gap:8px;justify-items:center;pointer-events:none}
 .low p{margin:0;max-width:100%;background:var(--card);border-radius:12px;padding:8px 14px;font-size:15px;line-height:1.4;box-shadow:0 2px 10px #10233f33}
@@ -168,12 +170,13 @@ button{cursor:pointer;touch-action:manipulation}
 <li><b>鋪平，不要疊起來</b><span>互相碰到沒關係，疊在上面會擋住下面那顆。</span></li>
 <li><b>鏡頭在正上方，全部入鏡</b><span>靠邊的容易漏掉。拿近了拍不下，就按「廣角」（手機有超廣角鏡頭才會出現）。</span></li>
 </ul>
-<p class="care">影像在你的裝置上運算，不會上傳；只有按「數錯了」並送出時，才會上傳那一張照片和正確顆數，用來改進辨識。這是原型，數量請務必再由人核對一次，不要直接當作配藥或服藥的依據。<br><a href="https://whatheham-pixel.github.io/pill-counter/privacy.html" target="_blank" rel="noopener">隱私說明與聯絡方式</a></p>
+<p class="care" id="care">影像在你的裝置上運算，不會上傳；只有按「數錯了」並送出時，才會上傳那一張照片和正確顆數，用來改進辨識。這是原型，數量請務必再由人核對一次，不要直接當作配藥或服藥的依據。<br><a href="https://whatheham-pixel.github.io/pill-counter/privacy.html" target="_blank" rel="noopener">隱私說明與聯絡方式</a></p>
 <p id="perf">載入辨識模型…</p>
 <div class="foot"><button class="tri" id="unlog" type="button"><svg viewBox="0 0 128 112" aria-hidden="true"><path d="M14 14H114L64 98Z"/></svg><span>數藥</span></button></div>
 </div></section>
-<script src="engine.js?v=24"></script>
-<script src="model.js?v=24"></script>
-<script src="app.js?v=24"></script>
+<script src="lang.js?v=26"></script>
+<script src="engine.js?v=26"></script>
+<script src="model.js?v=26"></script>
+<script src="app.js?v=26"></script>
 </body>
 </html>

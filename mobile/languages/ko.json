@@ -1,0 +1,9 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "알약 세기",
+    "NSCameraUsageDescription": "카메라로 알약을 비추거나 찍어 개수를 셉니다. 사진은 이 휴대폰 안에서만 처리합니다."
+  },
+  "android": {
+    "app_name": "알약 세기"
+  }
+}

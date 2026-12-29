@@ -1,0 +1,9 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "數藥仔",
+    "NSCameraUsageDescription": "用鏡頭拍藥丸或對著藥丸，算出有幾顆。影像只在手機上運算。"
+  },
+  "android": {
+    "app_name": "數藥仔"
+  }
+}

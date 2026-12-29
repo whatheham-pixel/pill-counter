@@ -1,0 +1,9 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "錠剤カウンター",
+    "NSCameraUsageDescription": "カメラで薬を写して個数を数えます。画像の処理はこの端末の中だけで行います。"
+  },
+  "android": {
+    "app_name": "錠剤カウンター"
+  }
+}

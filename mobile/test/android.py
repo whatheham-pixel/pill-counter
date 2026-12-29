@@ -24,12 +24,18 @@ def tap(t,wait=30):
     return b
 def texts():return [s for s,b,c in nodes() if s]
 say(adb('install','-r',O+'/pill.apk',t=300).decode());adb('shell','settings','put','global','hide_error_dialogs','1');adb('shell','am','broadcast','-a','android.intent.action.CLOSE_SYSTEM_DIALOGS');time.sleep(20);adb('logcat','-c');adb('shell','am','start','-W','-n',P+'/.MainActivity');time.sleep(3);shot('a1-start')
-say('page ready:',find('While using the app',40) or find('即時數',60));shot('a2-start');say('demo texts',texts()[:14])
+say('page ready:',find('While using the app',40) or find('Live',60));shot('a2-start');say('first texts',texts()[:14])
 bad=[];top=lambda:re.findall(r'topResumedActivity=.*',adb('shell','dumpsys','activity','activities').decode('utf8','replace'))[:1]
 shot('a3-permission');say('dialog',texts()[:8])
 for t in('While using the app','僅限這次使用','使用應用程式時'):
     if find(t,3):tap(t,3);break
-time.sleep(8);shot('a4-camera');say('camera texts',texts()[:14])
+time.sleep(8);shot('a4-english');say('English phone',texts()[:14])
+if not find('Freeze',10):bad.append('an English phone does not get English')
+def speak(l):adb('shell','cmd','locale','set-app-locales',P,'--user','0','--locales',l);adb('shell','am','force-stop',P);adb('shell','am','start','-W','-n',P+'/.MainActivity');time.sleep(12)
+for l,w in(('ja-JP','停止'),('ko-KR','정지'),('fr-FR','Freeze')):
+    speak(l);shot('a4-'+l[:2]);say(l,texts()[:14])
+    if not find(w,8):bad.append(l+' shows the wrong language')
+speak('zh-Hant-TW');shot('a4-camera');say('camera texts',texts()[:14])
 if not find('定格',10):bad.append('the app did not start the camera')
 if tap('定格'):
     time.sleep(12);shot('a5-hold');say('hold texts',texts()[:14])

@@ -2,7 +2,14 @@
   "expo": {
     "name": "數藥仔",
     "slug": "pill-counter",
-    "version": "1.0.0",
+    "version": "1.1.0",
+    "locales": {
+      "zh-Hant": "./languages/zh-Hant.json",
+      "zh-Hans": "./languages/zh-Hans.json",
+      "en": "./languages/en.json",
+      "ja": "./languages/ja.json",
+      "ko": "./languages/ko.json"
+    },
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -11,7 +18,7 @@
       "bundleIdentifier": "com.asaburu.pillcounter",
       "supportsTablet": false,
       "infoPlist": {
-        "CFBundleDevelopmentRegion": "zh_TW",
+        "CFBundleDevelopmentRegion": "en",
         "NSCameraUsageDescription": "用鏡頭拍藥丸或對著藥丸，算出有幾顆。影像只在手機上運算。",
         "ITSAppUsesNonExemptEncryption": false
       }
