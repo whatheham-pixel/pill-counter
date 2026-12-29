@@ -1,0 +1,16 @@
+  "CFBundleDisplayName" => "數藥仔"
+  "CFBundleIdentifier" => "com.asaburu.pillcounter"
+  "ITSAppUsesNonExemptEncryption" => false
+  "MinimumOSVersion" => "16.4"
+  "NSCameraUsageDescription" => "用鏡頭拍藥丸或對著藥丸，算出有幾顆。影像只在手機上運算。"
+1 zh-Hant-TW 15s:73K 21s:73K 28s:73K 34s:73K 39s:73K 45s:74K 51s:74K 116s:279K
+2 ko-KR 60s:285K 107s:301K 153s:279K
+3 zh-Hant-TW 13s:68K 49s:274K 69s:281K
+4 ko-KR 18s:194K 53s:288K 81s:283K
+5 en-US 14s:69K 47s:271K 80s:273K
+6 ko-KR 18s:68K 47s:289K 71s:263K
+7 zh-Hant-TW 14s:69K 36s:303K 59s:270K
+8 ja-JP 2s:70K 17s:294K 26s:303K
+9 ko-KR 1s:69K 8s:281K 14s:281K
+10 fr-FR 2s:69K 7s:68K 12s:68K 18s:68K 23s:194K 30s:283K
+14:27  up 46 mins, 1 user, load averages: 295.01 320.74 308.79

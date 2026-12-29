@@ -1,0 +1,40 @@
+	ActiveSoftMemoryLimit=2048
+	InactiveSoftMemoryLimit=2048
+>
+2026-12-29 14:18:19.932 Df runningboardd[22906:185c1] [com.apple.runningboard:ttl] [xpcservice<com.apple.WebKit.WebContent([app<com.asaburu.pillcounter((null))>:35583])>{vt hash: 71395982}[uuid:52B25458-84DB-4583-A44A-B4E11B336724]{definition:com.apple.WebKit.WebContent[extension][client]}:35607] termination reported by launchd (0, 0, 0)
+2026-12-29 14:18:19.936 Df runningboardd[22906:185c1] [com.apple.runningboard:process] Removing assertions for terminated process: [xpcservice<com.apple.WebKit.WebContent([app<com.asaburu.pillcounter((null))>:35583])>{vt hash: 71395982}[uuid:52B25458-84DB-4583-A44A-B4E11B336724]{definition:com.apple.WebKit.WebContent[extension][client]}:35607]
+2026-12-29 14:18:19.948 Df locationd[22927:1a8bb] [com.apple.locationd.Core:Core] {"msg":"RBS #dic AppMonitor received Termination", "pid":35607, "bundleId":com.apple.WebKit.WebContent, "isUserKill":0}
+2026-12-29 14:18:19.949 Df locationd[22927:1a8bb] [com.apple.locationd.Core:Core] {"msg":"RBS #AppMonitor Post Application State Change Notification", "notification":Terminated, "pid":35607, "bundleId":com.apple.WebKit.WebContent}
+2026-12-29 14:18:27.695 Df runningboardd[22906:18d99] [com.apple.runningboard:process] [xpcservice<com.apple.WebKit.WebContent([app<com.asaburu.pillcounter((null))>:36562])>{vt hash: 71395982}[uuid:C117013C-576E-4F12-94B0-DFDEE6450103]{definition:com.apple.WebKit.WebContent[extension][client]}:36723] Memory Limits: active 2048 inactive 2048
+ <RBJetsamProperties| tasklimit=0
+	ActiveSoftMemoryLimit=2048
+	InactiveSoftMemoryLimit=2048
+>
+2026-12-29 14:19:27.843 Df runningboardd[22906:18333] [com.apple.runningboard:ttl] [xpcservice<com.apple.WebKit.WebContent([app<com.asaburu.pillcounter((null))>:36562])>{vt hash: 71395982}[uuid:C117013C-576E-4F12-94B0-DFDEE6450103]{definition:com.apple.WebKit.WebContent[extension][client]}:36723] termination reported by launchd (0, 0, 0)
+2026-12-29 14:19:27.846 Df runningboardd[22906:18333] [com.apple.runningboard:process] Removing assertions for terminated process: [xpcservice<com.apple.WebKit.WebContent([app<com.asaburu.pillcounter((null))>:36562])>{vt hash: 71395982}[uuid:C117013C-576E-4F12-94B0-DFDEE6450103]{definition:com.apple.WebKit.WebContent[extension][client]}:36723]
+2026-12-29 14:19:27.870 Df locationd[22927:19286] [com.apple.locationd.Core:Core] {"msg":"RBS #dic AppMonitor received Termination", "pid":36723, "bundleId":com.apple.WebKit.WebContent, "isUserKill":0}
+2026-12-29 14:19:27.870 Df locationd[22927:19286] [com.apple.locationd.Core:Core] {"msg":"RBS #AppMonitor Post Application State Change Notification", "notification":Terminated, "pid":36723, "bundleId":com.apple.WebKit.WebContent}
+2026-12-29 14:19:34.610 Df runningboardd[22906:185bb] [com.apple.runningboard:process] [xpcservice<com.apple.WebKit.WebContent([app<com.asaburu.pillcounter((null))>:37833])>{vt hash: 71395982}[uuid:1D8458F5-B68D-4CC7-BD00-2A86AA4DA968]{definition:com.apple.WebKit.WebContent[extension][client]}:38082] Memory Limits: active 2048 inactive 2048
+ <RBJetsamProperties| tasklimit=0
+	ActiveSoftMemoryLimit=2048
+	InactiveSoftMemoryLimit=2048
+>
+2026-12-29 14:20:00.179 Df runningboardd[22906:1bb96] [com.apple.runningboard:ttl] [xpcservice<com.apple.WebKit.WebContent([app<com.asaburu.pillcounter((null))>:37833])>{vt hash: 71395982}[uuid:1D8458F5-B68D-4CC7-BD00-2A86AA4DA968]{definition:com.apple.WebKit.WebContent[extension][client]}:38082] termination reported by launchd (0, 0, 0)
+2026-12-29 14:20:00.180 Df runningboardd[22906:1bb96] [com.apple.runningboard:process] Removing assertions for terminated process: [xpcservice<com.apple.WebKit.WebContent([app<com.asaburu.pillcounter((null))>:37833])>{vt hash: 71395982}[uuid:1D8458F5-B68D-4CC7-BD00-2A86AA4DA968]{definition:com.apple.WebKit.WebContent[extension][client]}:38082]
+2026-12-29 14:20:00.235 Df locationd[22927:1b41d] [com.apple.locationd.Core:Core] {"msg":"RBS #dic AppMonitor received Termination", "pid":38082, "bundleId":com.apple.WebKit.WebContent, "isUserKill":0}
+2026-12-29 14:20:00.235 Df locationd[22927:1b41d] [com.apple.locationd.Core:Core] {"msg":"RBS #AppMonitor Post Application State Change Notification", "notification":Terminated, "pid":38082, "bundleId":com.apple.WebKit.WebContent}
+2026-12-29 14:20:15.552 Df runningboardd[22906:1bbbc] [com.apple.runningboard:process] [xpcservice<com.apple.WebKit.WebContent([app<com.asaburu.pillcounter((null))>:38808])>{vt hash: 71395982}[uuid:C079A246-4652-4AF5-B2CC-8926A8AAB995]{definition:com.apple.WebKit.WebContent[extension][client]}:39116] Memory Limits: active 2048 inactive 2048
+ <RBJetsamProperties| tasklimit=0
+	ActiveSoftMemoryLimit=2048
+	InactiveSoftMemoryLimit=2048
+>
+2026-12-29 14:20:28.347 Df runningboardd[22906:1c46b] [com.apple.runningboard:ttl] [xpcservice<com.apple.WebKit.WebContent([app<com.asaburu.pillcounter((null))>:38808])>{vt hash: 71395982}[uuid:C079A246-4652-4AF5-B2CC-8926A8AAB995]{definition:com.apple.WebKit.WebContent[extension][client]}:39116] termination reported by launchd (0, 0, 0)
+2026-12-29 14:20:28.347 Df runningboardd[22906:1c46b] [com.apple.runningboard:process] Removing assertions for terminated process: [xpcservice<com.apple.WebKit.WebContent([app<com.asaburu.pillcounter((null))>:38808])>{vt hash: 71395982}[uuid:C079A246-4652-4AF5-B2CC-8926A8AAB995]{definition:com.apple.WebKit.WebContent[extension][client]}:39116]
+2026-12-29 14:20:28.351 Df locationd[22927:19286] [com.apple.locationd.Core:Core] {"msg":"RBS #dic AppMonitor received Termination", "pid":39116, "bundleId":com.apple.WebKit.WebContent, "isUserKill":0}
+2026-12-29 14:20:28.351 Df locationd[22927:19286] [com.apple.locationd.Core:Core] {"msg":"RBS #AppMonitor Post Application State Change Notification", "notification":Terminated, "pid":39116, "bundleId":com.apple.WebKit.WebContent}
+2026-12-29 14:20:59.885 Df runningboardd[22906:1c93f] [com.apple.runningboard:process] [xpcservice<com.apple.WebKit.WebContent([app<com.asaburu.pillcounter((null))>:39457])>{vt hash: 71395982}[uuid:B3F83A76-A201-431C-A34F-59E990043331]{definition:com.apple.WebKit.WebContent[extension][client]}:40891] Memory Limits: active 2048 inactive 2048
+ <RBJetsamProperties| tasklimit=0
+	ActiveSoftMemoryLimit=2048
+	InactiveSoftMemoryLimit=2048
+>
+2026-12-29 14:22:35.962 Df log[40938:0] [com.apple.log:] log run noninteractively, parent: 22840 (launchd_sim), args: 'log' 'show' '--last' '25m' '--style' 'compact' '--predicate' 'eventMessage CONTAINS[c] "WebContent" AND (eventMessage CONTAINS[c] "crash" OR eventMessage CONTAINS[c] "terminat" OR eventMessage 
