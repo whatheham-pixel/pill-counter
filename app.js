@@ -79,17 +79,29 @@ const pxFor = (v, d, room) => Math.min(BMID / median(d.map(p => p[3])), Math.sqr
 
 // ---------- one product at a time: every pill in view must agree on size and colour ----------
 const heavy = l => { let h = 0; for (const v of l) h += v[1] / 2; for (const v of l.sort((a, b) => a[0] - b[0])) if ((h -= v[1]) <= 0) return v[0]; return l[l.length - 1][0] }; // weighted median
+function sizes(l) { // l: sure pills -> how much bigger or smaller a pill looks at a place, against the middle of the group (area, as a factor)
+  const n = l.length; if (n < 8) return () => 1; const b = l.map(p => Math.log(p[2] * p[3])), mx = l.reduce((s, p) => s + p[0], 0) / n, my = l.reduce((s, p) => s + p[1], 0) / n, sd = Math.sqrt(l.reduce((s, p) => s + (p[0] - mx) ** 2 + (p[1] - my) ** 2, 0) / (2 * n)) || 1;
+  let c = [median(b), 0, 0], w = l.map(() => 1); const at = p => c[0] + c[1] * (p[0] - mx) / sd + c[2] * (p[1] - my) / sd;
+  for (let k = 0; k < 5; k++) {
+    const M = [[0, 0, 0, 0], [0, .15 * n, 0, 0], [0, 0, .15 * n, 0]]; l.forEach((p, i) => { const v = [1, (p[0] - mx) / sd, (p[1] - my) / sd]; for (let a = 0; a < 3; a++) { for (let e = 0; e < 3; e++) M[a][e] += w[i] * v[a] * v[e]; M[a][3] += w[i] * v[a] * b[i] } });
+    for (let i = 0; i < 3; i++) { const q = M[i][i] || 1e-9; for (let j = i; j < 4; j++) M[i][j] /= q; for (let e = 0; e < 3; e++) if (e !== i) { const f = M[e][i]; for (let j = i; j < 4; j++) M[e][j] -= f * M[i][j] } }
+    c = M.map(v => v[3]); w = l.map((p, i) => 1 / (1 + ((b[i] - at(p)) / .2) ** 2) ** 2);
+  }
+  const flat = median(b), good = f => l.filter((p, i) => Math.abs(b[i] - f(p)) < .2).length / n; if (good(at) < Math.max(.75, good(() => flat) + .02)) return () => 1; // no clear slope: things lying about, not one product seen at an angle
+  return p => Math.exp(Math.min(.7, Math.max(-.7, at(p) - c[0])));
+}
 function agree(c) { // c: candidates down to thr*LOW -> { keep, odd }
   const t = TH, T = Math.max(SURE, t), all = c.filter(p => p[5] >= T), area = p => p[2] * p[3];
   if (all.length < 3) return { keep: c.filter(p => p[5] >= t), odd: [] };
   // what is being counted is what the model is surest of, not what there is most of: a sheet of bubble wrap has hundreds of half-believed blobs
-  const m = heavy(all.map(p => [area(p), p[5] ** 6])), near0 = all.filter(p => area(p) / m > FIT[0] && area(p) / m < FIT[1]), sure = near0.length < 3 ? all : near0, mid = l => [0, 1, 2].map(k => median(l.map(v => v[k])));
+  let m = heavy(all.map(p => [area(p), p[5] ** 6])); const near0 = all.filter(p => area(p) / m > FIT[0] && area(p) / m < FIT[1]), sure = near0.length < 3 ? all : near0, mid = l => [0, 1, 2].map(k => median(l.map(v => v[k])));
   // two-tone capsules: learn the colour of each half; a half-hidden one lies anywhere on the line between the two
   const halves = sure.map(p => [p.slice(12, 15), p.slice(15, 18)]), gap = ([a, b]) => a.map((v, k) => v - b[k]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], ref = halves.map(gap).sort((a, b) => dot(b, b) - dot(a, a))[halves.length >> 2];
   const turned = halves.map(h => dot(gap(h), ref) < 0 ? [h[1], h[0]] : h), c1 = mid(turned.map(h => h[0])), c2 = mid(turned.map(h => h[1])), axis = gap([c1, c2]), long = dot(axis, axis);
   const near1 = v => { const t = long > 900 ? Math.min(1, Math.max(0, dot(gap([v, c2]), axis) / long)) : .5; return Math.hypot(...v.map((x, k) => x - c2[k] - t * axis[k])) }, off = p => near1(p.slice(6, 9));
   // shade darkens a pill but keeps its tone: compare colours after evening out brightness, so print and other objects stand out and shaded pills do not
   const tone = v => { let m = 1e9; for (const t of long > 900 ? [0, .25, .5, .75, 1] : [.5]) { const c = c2.map((x, k) => x + t * axis[k]), s = Math.min(1.5, Math.max(.5, dot(v, c) / (dot(c, c) + 1))); m = Math.min(m, Math.hypot(...v.map((x, k) => x / s - c[k]))) } return m };
+  const far1 = sizes(sure); m = heavy(sure.map(p => [area(p) / far1(p), p[5] ** 6]));
   const spread = median(sure.map(off)), tol = Math.max(45, 4 * spread), keep = [], odd = [];
   // background: only what surrounds a pill and does not look like one (in a tight block the surroundings are other pills)
   const rings = sure.map(p => p.slice(9, 12)).filter(v => near1(v) > tol), back = rings.length >= 3 ? mid(rings) : null, far = p => back ? Math.hypot(p[6] - back[0], p[7] - back[1], p[8] - back[2]) : 1e9;
@@ -103,7 +115,7 @@ function agree(c) { // c: candidates down to thr*LOW -> { keep, odd }
   const la = p => Math.log(p[2] / p[3]), usual = heavy(sure.map(p => [la(p), p[5] ** 6])), len = median(sure.map(p => p[2])), wid = median(sure.map(p => p[3]));
   const bent = p => Math.abs(la(p) - usual) > .45 && !(usual < .26 && Math.abs(Math.log(p[2] / len)) < .2) && !(p[3] > wid * 1.4 && p[2] > len * .85);
   for (const p of c) {
-    const q = area(p) / m, fit = q > FIT[0] && q < FIT[1], near = q > NEAR[0] && q < NEAR[1], d = off(p), same = d < tol && d < far(p);
+    const q = area(p) / m / far1(p), fit = q > FIT[0] && q < FIT[1], near = q > NEAR[0] && q < NEAR[1], d = off(p), same = d < tol && d < far(p);
     if (bent(p) || tone(p.slice(6, 9)) > Math.max(50, 5 * spread) * (p[5] > .85 ? 1.7 : 1) && !(p[5] >= T && lit(p))) { if (p[5] >= T && q > .3) odd.push(p); continue }
     if (fit && p[5] >= T || (near || fit && same) && p[5] >= t || near && same && p[5] >= t * LOW) keep.push(p); else if (!fit && q > .3 && p[5] >= T) odd.push(p); // far smaller marks are print, not pills
   }
@@ -278,12 +290,20 @@ $('zoom').onclick = () => {
 }
 
 // ---------- hold: freeze, recount at higher detail ----------
+// The close look can lose a pill that the wider looks saw plainly: a groove or print beneath it breaks it into pieces. Seen surely twice before, it counts,
+// as long as it fits the others and nothing else was counted there.
+function again(r, early) {
+  const same = (p, q) => Math.max(apart(p, q), apart(q, p)), add = [];
+  for (const p of early.flat().filter(p => p[5] >= SURE).sort((a, b) => b[5] - a[5])) if (early.filter(l => l.some(q => q[5] >= SURE && same(p, q) < .7)).length > 1 && ![...r.keep, ...add].some(q => same(p, q) < SEP * 1.1)) add.push(p);
+  if (!add.length || add.length > Math.max(1, r.keep.length * .1)) return { keep: r.keep, odd: r.odd ?? [] };
+  const q = agree([...r.keep, ...add]), back = add.filter(p => q.keep.some(k => same(p, k) < .3)), keep = [...r.keep, ...back]; return { keep, odd: (r.odd ?? []).filter(o => !back.some(p => same(o, p) < SEP)) };
+}
 async function careful() { // find the right zoom, then read the pills several times there and merge
-  const all = { x: 0, y: 0, w: 1, h: held.img.height / held.img.width }; let top = null;
-  for (const px of [430, 720, 1060, 1500]) { const { keep } = agree((await look(all, Math.min(px, Math.sqrt(MAXPX / all.h)), CAND)).dets), s = sureness(keep); if (!top || s > top.s * 1.1) top = { s, keep } }
+  const all = { x: 0, y: 0, w: 1, h: held.img.height / held.img.width }; let top = null; const most = Math.sqrt(MAXPX / all.h), early = [];
+  for (const px of [430, 720, 1060, 1500].filter((v, i, a) => !i || a[i - 1] < most)) { const { keep } = agree((await look(all, Math.min(px, most), CAND)).dets), s = sureness(keep); early.push(keep); if (!top || s > top.s * 1.1) top = { s, keep } }
   if (!top.keep.length) return { keep: [], odd: [] };
-  let r = top; for (const [n, zoom] of [[1, 1], [ZOOMS.length, 0]]) { const v = windowOn(r.keep), px = pxFor(v, r.keep, MAXPX), L = []; for (const z of n === 1 ? [zoom] : ZOOMS) for (const flip of n === 1 ? [false] : [false, true]) L.push((await look(v, Math.min(px * z, Math.sqrt(MAXPX / (v.w * v.h))), CAND, flip)).dets); const q = agree(merge(L)); if (q.keep.length) r = q }
-  return { keep: r.keep, odd: r.odd ?? [] };
+  let r = top; for (const [n, zoom] of [[1, 1], [ZOOMS.length, 0]]) { const v = windowOn(r.keep), px = pxFor(v, r.keep, MAXPX), L = []; for (const z of n === 1 ? [zoom] : ZOOMS) for (const flip of n === 1 ? [false] : [false, true]) L.push((await look(v, Math.min(px * z, Math.sqrt(MAXPX / (v.w * v.h))), CAND, flip)).dets); const q = agree(merge(L)); if (q.keep.length) { r = q; if (n === 1) early.push(q.keep) } }
+  return again(r, early);
 }
 function merge(L) { // the same pill in several looks: scores average, a look that missed it counts as zero
   const G = []; for (const d of L) { const used = new Set; for (const q of [...d].sort((a, b) => b[5] - a[5])) { let j = -1, m = .7; G.forEach((g, i) => { if (!used.has(i) && Math.abs(g[0][0] - q[0]) < g[0][2] + q[2]) { const e = Math.max(apart(q, g[0]), apart(g[0], q)); if (e < m) { m = e; j = i } } }); if (j < 0) { G.push([q, q[5], q[5]]); used.add(G.length - 1) } else { const g = G[j]; used.add(j); g[1] += q[5]; if (q[5] > g[2]) { g[0] = q; g[2] = q[5] } } } }
@@ -429,7 +449,7 @@ addEventListener('online', flush);
 // ---------- start ----------
 new ResizeObserver(fit).observe(stage); list();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'camera' && !resting) vid.play().catch(() => { }) });
-const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=27';
+const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=28';
 // for the phone shell: what the page is doing, and what its buttons do
 globalThis.counter = { get mode() { return mode }, open: openCam, close: closeCam, back() { if (!$('veil').hidden) { if (!$('mTip').hidden) tipped(); else if ($('mFix').hidden) aim(goal); else closeFix('') } else if (!$('logp').hidden) $('unlog').click(); else if (mode === 'hold') resume(); else return false; return true }, look: hold };
 panel();
