@@ -1,0 +1,42 @@
+Performing Streamed Install
+Success
+
+page ready: [133, 1164, 947, 1311]
+first texts ['Allow Pill Counter to take pictures and record video?', 'While using the app', 'Only this time', 'Don’t allow']
+dialog ['Allow Pill Counter to take pictures and record video?', 'While using the app', 'Only this time', 'Don’t allow']
+tap While using the app [133, 1164, 947, 1311]
+English phone []
+tap Got it [84, 1191, 1000, 1338]
+ja-JP []
+ko-KR []
+fr-FR []
+camera texts []
+tap 定格 [372, 2005, 711, 2301]
+hold texts ['數藥仔', '已圈出的藥丸，數完可放大核對', '繼續數', '放大', '顆數', '1', '顆', '兩指放大，看看有沒有漏掉', '加入累計', '下一份', '數錯了']
+tap 數錯了 [748, 2049, 1013, 2254]
+form [84, 220, 1000, 293] send [553, 661, 1000, 805] keyboard True
+back 0 ['數藥仔', '已圈出的藥丸，數完可放大核對', '繼續數', '放大', '顆數', '1']
+back 1 ['數藥仔', '已圈出的藥丸，數完可放大核對', '繼續數', '放大', '顆數', '1']
+back 2 ['數藥仔', '已圈出的藥丸，數完可放大核對', '紀錄', '顆數', '1', '數量穩定']
+back 3 ['At a glance', 'Wed, Dec 30', 'Gmail', 'Photos', 'YouTube', 'Home']
+second start []
+after coming back ['數藥仔', '已圈出的藥丸，數完可放大核對', '紀錄', '顆數', '1', '數量穩定', '設目標', '拍照數', '定格', '即時數']
+tap 拍照數 [68, 2049, 333, 2254]
+photo texts ['數藥仔', '已圈出的藥丸，數完可放大核對', '紀錄', '顆數', '鋪平，全部入鏡', '不要用鐵盤，會反光', '設目標', '拍照數', '拍照', '即時數']
+tap 拍照 [372, 2005, 711, 2301]
+photo held ['數藥仔', '已圈出的藥丸，數完可放大核對', '重拍', '放大', '顆數', '1', '顆', '兩指放大，看看有沒有漏掉', '加入累計', '下一張', '數錯了']
+tap 重拍 [78, 204, 307, 322]
+tap 拍照 [372, 2005, 711, 2301]
+tap 下一張 [372, 2005, 711, 2301]
+after next ['數藥仔', '已圈出的藥丸，數完可放大核對', '紀錄', '顆數', '鋪平，全部入鏡', '不要用鐵盤，會反光', '設目標', '拍照數', '拍照', '即時數']
+tap 紀錄 [78, 204, 307, 322]
+tap 隱私說明與聯絡方式 [49, 1784, 385, 1894]
+front app ['topResumedActivity=ActivityRecord{dad3e18 u0 com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity t14}', 'mCurrentFocus=Window{c4d0e90 u0 com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity}']
+running: 5810
+12-30 20:18:39.761  3859  3898 I ReactNativeJS: Running "main"
+12-30 20:19:38.626  4617  4671 I ReactNativeJS: Running "main"
+12-30 20:20:12.886  4928  4958 I ReactNativeJS: Running "main"
+12-30 20:20:35.864  5154  5187 I ReactNativeJS: Running "main"
+12-30 20:20:57.905  5342  5375 I ReactNativeJS: Running "main"
+12-30 20:22:21.043  5810  5838 I ReactNativeJS: Running "main"
+all steps worked []
