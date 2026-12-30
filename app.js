@@ -141,6 +141,7 @@ function part(d) {
   }
   return d.flatMap((p, i) => {
     const k = Math.exp(b[i] - at(p)), a = p[2] / ma; if (k < (fit ? 1.33 : 1.45) || a < .72 || a > 1.45) return [p];
+    if (d.filter(q => Math.abs(b[i] - Math.log(q[3])) < .2 && Math.abs(Math.log(q[2] / p[2])) < .25).length > n * .2) return [p]; // many are this wide: thick tablets lie flat or stand on their side, so this is one pill
     const e = p[3] / k; return [-1, 1].map(s => { const q = [...p]; q[0] -= Math.sin(p[4]) * e * s; q[1] += Math.cos(p[4]) * e * s; q[3] = e; q[5] = Math.min(p[5], SURE - .01); return q });
   });
 }
@@ -449,7 +450,7 @@ addEventListener('online', flush);
 // ---------- start ----------
 new ResizeObserver(fit).observe(stage); list();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'camera' && !resting) vid.play().catch(() => { }) });
-const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=29';
+const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=30';
 // for the phone shell: what the page is doing, and what its buttons do
 globalThis.counter = { get mode() { return mode }, open: openCam, close: closeCam, back() { if (!$('veil').hidden) { if (!$('mTip').hidden) tipped(); else if ($('mFix').hidden) aim(goal); else closeFix('') } else if (!$('logp').hidden) $('unlog').click(); else if (mode === 'hold') resume(); else return false; return true }, look: hold };
 panel();
