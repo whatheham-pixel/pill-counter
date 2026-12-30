@@ -9,6 +9,12 @@ def nodes():
     for m in re.finditer(r'<node [^>]*>',x):
         g=lambda k:(re.search(rf' {k}="([^"]*)"',m[0]) or [0,''])[1];b=list(map(int,re.findall(r'\d+',g('bounds'))));R.append((g('text') or g('content-desc'),b,g('class')))
     return R
+look=nodes
+def nodes(): # every look at the screen also checks that the app does not report a fault
+    A=look()
+    for s,b,c in A:
+        if ('Counting stopped' in s or '辨識中斷了' in s) and s not in bad:bad.append(s)
+    return A
 def find(t,wait=30):
     e=time.time()+wait
     while time.time()<e:

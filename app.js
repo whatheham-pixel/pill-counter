@@ -199,7 +199,7 @@ function loop() {
   next();
 }
 const median = a => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1] };
-let sway = {}; // the count going up and down again and again: something shiny is mirroring the pills
+const calm = () => ({ n: 0, d: 0, at: [], till: 0 }); let sway = calm(); // the count going up and down again and again: something shiny is mirroring the pills
 function show(d, odd) {
   hist.push(d.length); if (hist.length > 14) hist.shift();
   const m = median(hist.slice(-9)), same = hist.slice(-12).filter(x => x === m).length, stable = hist.length >= 10 && same >= 10;
@@ -354,7 +354,7 @@ async function openCam() {
   } catch (e) { quit(); if (mode === 'camera') closeCam(); say(e.name === 'NotFoundError' ? tr('找不到相機。請用有鏡頭的手機打開。') : no) }
 }
 $('lens').onclick = async () => { const b = $('lens'); b.disabled = true; store.set('wide', !store.get('wide', false)); b.setAttribute('aria-pressed', store.get('wide', false)); await openCam(); b.disabled = false };
-function live(m) { mode = m; cancelAnimationFrame(glide); lay(); setZoom(1, 0, 0); hist = []; sway = { n: 0, d: 0, at: [], till: 0 }; times = []; tracks = []; view = null; best = null; wasStable = false; era++; oc.clearRect(0, 0, over.width, over.height); vid.hidden = m === 'demo'; if (m !== 'demo') drawLive(); warn(''); panel(); lay(); count(0, 'wait'); tools(); loop() }
+function live(m) { mode = m; cancelAnimationFrame(glide); lay(); setZoom(1, 0, 0); hist = []; sway = calm(); times = []; tracks = []; view = null; best = null; wasStable = false; era++; oc.clearRect(0, 0, over.width, over.height); vid.hidden = m === 'demo'; if (m !== 'demo') drawLive(); warn(''); panel(); lay(); count(0, 'wait'); tools(); loop() }
 function closeCam() { quit(); vid.pause(); vid.srcObject = null; $('torch').setAttribute('aria-pressed', 'false'); live('demo') }
 function panel() {
   card(''); const h = mode === 'hold', run = mode === 'camera'; $('mLive').hidden = h; $('mHold').hidden = !h; $('cam').hidden = run; $('hold').hidden = !run; $('again').hidden = !h; $('ke').hidden = !h; $('tag').hidden = mode !== 'demo';
@@ -449,7 +449,7 @@ addEventListener('online', flush);
 // ---------- start ----------
 new ResizeObserver(fit).observe(stage); list();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'camera' && !resting) vid.play().catch(() => { }) });
-const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=28';
+const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=29';
 // for the phone shell: what the page is doing, and what its buttons do
 globalThis.counter = { get mode() { return mode }, open: openCam, close: closeCam, back() { if (!$('veil').hidden) { if (!$('mTip').hidden) tipped(); else if ($('mFix').hidden) aim(goal); else closeFix('') } else if (!$('logp').hidden) $('unlog').click(); else if (mode === 'hold') resume(); else return false; return true }, look: hold };
 panel();
