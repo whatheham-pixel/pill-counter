@@ -9,7 +9,7 @@ def nodes():
     for m in re.finditer(r'<node [^>]*>',x):
         g=lambda k:(re.search(rf' {k}="([^"]*)"',m[0]) or [0,''])[1];b=list(map(int,re.findall(r'\d+',g('bounds'))));R.append((g('text') or g('content-desc'),b,g('class')))
     return R
-look=nodes
+bad=[];look=nodes
 def nodes(): # every look at the screen also checks that the app does not report a fault
     A=look()
     for s,b,c in A:
@@ -31,7 +31,7 @@ def tap(t,wait=30):
 def texts():return [s for s,b,c in nodes() if s]
 say(adb('install','-r',O+'/pill.apk',t=300).decode());adb('shell','settings','put','global','hide_error_dialogs','1');adb('shell','am','broadcast','-a','android.intent.action.CLOSE_SYSTEM_DIALOGS');time.sleep(20);adb('logcat','-c');adb('shell','am','start','-W','-n',P+'/.MainActivity');time.sleep(3);shot('a1-start')
 say('page ready:',find('While using the app',40) or find('Live',60));shot('a2-start');say('first texts',texts()[:14])
-bad=[];top=lambda:re.findall(r'topResumedActivity=.*',adb('shell','dumpsys','activity','activities').decode('utf8','replace'))[:1]
+top=lambda:re.findall(r'topResumedActivity=.*',adb('shell','dumpsys','activity','activities').decode('utf8','replace'))[:1]
 shot('a3-permission');say('dialog',texts()[:8])
 for t in('While using the app','僅限這次使用','使用應用程式時'):
     if find(t,3):tap(t,3);break
