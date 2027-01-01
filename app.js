@@ -341,6 +341,7 @@ async function findWide() { // lens names can be read only after the camera has 
 }
 function tools() { $('torch').hidden = mode !== 'camera' || !able().torch; $('lens').hidden = mode !== 'camera' || !wide; $('lens').setAttribute('aria-pressed', !!wide && store.get('wide', false)) }
 async function openCam() {
+  if ('lock' in app.dataset) return;
   say('');
   const no = self === top ? tr(APP ? '相機沒有開啟。請到手機的「設定」找到數藥仔，允許使用相機，再回來按「數藥」。' : '相機沒有開啟。請在瀏覽器裡允許這個網站使用相機，再按一次。') : tr('這裡沒辦法直接開鏡頭。請用手機的 Safari 或 Chrome 打開這一頁並允許相機。');
   if (!navigator.mediaDevices?.getUserMedia) return say(no);
@@ -450,7 +451,7 @@ addEventListener('online', flush);
 // ---------- start ----------
 new ResizeObserver(fit).observe(stage); list();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'camera' && !resting) vid.play().catch(() => { }) });
-const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=30';
+const im = new Image(); im.onload = () => { demo = im; drawDemo(0) }; im.src = 'demo.jpg?v=31';
 // for the phone shell: what the page is doing, and what its buttons do
 globalThis.counter = { get mode() { return mode }, open: openCam, close: closeCam, back() { if (!$('veil').hidden) { if (!$('mTip').hidden) tipped(); else if ($('mFix').hidden) aim(goal); else closeFix('') } else if (!$('logp').hidden) $('unlog').click(); else if (mode === 'hold') resume(); else return false; return true }, look: hold };
 panel();

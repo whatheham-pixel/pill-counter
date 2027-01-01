@@ -1,0 +1,44 @@
+{
+  "manifest_version": 3,
+  "name": "數藥仔幫手",
+  "version": "1.0",
+  "description": "讀自己賣場的「我的銷售」，把買過數藥盤的帳號加進數藥仔管理頁。",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0zyR+ckB7PVcoGc4mLBtk1DkSNU0Q42FCmcCjCd2C4ZrlsegIGWUYRGdPEhIu8CWKl514WnyTv8EYn7DRFNex7eHqtf273QSdINR2jnlHnpbzMLfcmAGj/lk4R4D+Eq5sdMwtQ6Vxi5YVFvaWirxPrknCYunL1BsWFzbxVPmnckPYxKe67zlEAsnWZg/zi2cH9+6jfsDDW/Xqt3qNS4jh4Qd/zgAVyWN1DmMgsd2EW6F31PjhHfXH0mhv1+h5qIXi+M7fK6cXLrJC3kxxsqSgI/+ezY0frP5cgqgcPZVXhEFcSGp26M6HyYVy7eMmAX54xmYxWXsr/xej8pSsgyhWQIDAQAB",
+  "minimum_chrome_version": "120",
+  "icons": {
+    "16": "icon-16.png",
+    "48": "icon-48.png",
+    "128": "icon-128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "數藥仔幫手"
+  },
+  "background": {
+    "service_worker": "back.js"
+  },
+  "permissions": [
+    "alarms",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://nbfnyyweudfxgmewjilc.supabase.co/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://seller.shopee.tw/*",
+        "https://accounts.shopee.tw/seller/*"
+      ],
+      "js": [
+        "page.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "externally_connectable": {
+    "matches": [
+      "https://whatheham-pixel.github.io/pill-counter/admin/*"
+    ]
+  }
+}

@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>數藥仔管理</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" media="(prefers-color-scheme:light)" content="#edf1f5">
+<meta name="theme-color" media="(prefers-color-scheme:dark)" content="#0f1826">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="數藥仔管理">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+@font-face{font-family:Overpass;font-weight:700;src:url(../overpass.woff2) format('woff2');unicode-range:U+20-7E}
+:root{color-scheme:light dark;--bg:light-dark(#edf1f5,#0f1826);--ink:light-dark(#10233f,#eaf1fa);--mute:light-dark(#4f5f76,#a9b8cd);--card:light-dark(#fff,#1c2b41);--edge:light-dark(#cbd7e4,#3a5070);--line:light-dark(#dbe4ee,#2f425d);--blue:#1d6fe0;--num:light-dark(#1d6fe0,#74adff);--flag:#ffc23d;--red:light-dark(#b3182f,#ff8f9f);--green:light-dark(#0d6b4a,#6fdcb1);--sans:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;--fig:Overpass,var(--sans);--top:env(safe-area-inset-top,0px);--low:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans);-webkit-tap-highlight-color:transparent}
+button,input,textarea{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation}
+[hidden]{display:none!important}::placeholder{color:var(--mute);opacity:1}
+:focus-visible{outline:3px solid var(--num);outline-offset:2px}
+h1{font-size:27px;line-height:1.3;margin:0}h2{font-size:17px;margin:22px 0 8px}p{margin:0}
+.wrap{max-width:620px;margin:auto;padding:calc(18px + var(--top)) 16px calc(104px + var(--low))}
+.head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;min-height:44px}
+.box{background:var(--card);border-radius:18px;padding:4px 16px}.pad{padding:16px}
+.mute{color:var(--mute);font-size:15px}
+.btn{min-height:50px;border:0;border-radius:16px;background:var(--card);font-weight:700;padding:0 18px;font-size:17px}.btn:disabled{opacity:.55}
+.go{background:var(--blue);color:#fff}.text{border:0;background:none;color:var(--num);font-weight:600;min-height:44px;padding:0 6px}.red{color:var(--red)}
+.field{display:block;width:100%;height:52px;border:2px solid var(--edge);border-radius:14px;background:var(--bg);padding:0 14px;font-size:17px}.field:focus{outline:0;border-color:var(--blue)}
+label{display:block;font-weight:600;margin:14px 0 6px}
+.oops{background:var(--flag);color:#10233f;border-radius:12px;padding:9px 14px;margin-top:12px}
+/* find */
+.find .field{background:var(--card)}
+.pick{display:flex;gap:8px;overflow-x:auto;margin:12px -16px 12px;padding:2px 16px;scrollbar-width:none}.pick::-webkit-scrollbar{display:none}
+.pick button{flex:none;min-height:44px;border:0;border-radius:99px;background:var(--card);padding:0 15px;font-weight:600;color:var(--mute)}.pick button[aria-pressed=true]{background:var(--ink);color:var(--bg)}.pick b{font:700 16px/1 var(--fig);margin-left:6px;display:inline-block;translate:0 1px}
+.rows{list-style:none;margin:0;padding:0 16px;background:var(--card);border-radius:18px}.rows:empty{display:none}.rows li+li{border-top:1px solid var(--line)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;width:100%;min-height:72px;padding:11px 0;border:0;background:none;text-align:left}
+.code{font:700 19px/1.25 var(--fig);padding-top:3px;overflow-wrap:anywhere}.row small{font-size:15px;color:var(--mute);overflow-wrap:anywhere}.row time{font-size:14px;color:var(--mute);text-align:right}
+.is{justify-self:end;font-size:14px;font-weight:700;white-space:nowrap}.is[data-k=used]{color:var(--green)}.is[data-k=off],.is[data-k=gone]{color:var(--red)}.is[data-k=free]{color:var(--mute)}
+.none{padding:26px 8px;text-align:center;color:var(--mute)}
+/* one person */
+.over{position:fixed;inset:0;z-index:5;background:var(--bg);overflow:auto;overscroll-behavior:contain}
+.back{display:flex;align-items:center;gap:4px;margin-left:-8px;font-size:17px}
+#oName{font:700 clamp(25px,7.4vw,34px)/1.2 var(--fig);overflow-wrap:anywhere;padding-top:4px}#oSeats{margin-bottom:14px}
+.dev+.dev{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+/* the last look through Shopee */
+#sTop{font-weight:700;font-size:19px;line-height:1.35}#sSub{margin-top:2px}#sGo{width:100%;margin-top:14px}.steps{margin:12px 0 0;padding-left:1.4em}.steps li+li{margin-top:8px}.steps b{font-weight:700}a{color:var(--num);font-weight:600}
+.bar{display:flex;align-items:center;justify-content:space-between;margin:22px 0 4px}.bar h2{margin:0}
+.list{list-style:none;margin:0;padding:0 16px;background:var(--card);border-radius:18px}.list li{padding:12px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;overflow-wrap:anywhere}.list li+li{border-top:1px solid var(--line)}.list time{font-size:14px;color:var(--mute);text-align:right}#oOrd span+span{text-align:right}
+.do{display:grid;gap:10px;margin-top:12px}.do .btn{text-align:left;min-height:60px;line-height:1.3;padding:9px 16px}.do small{display:block;font-weight:400;font-size:14px;color:var(--mute)}
+#msg{display:block;width:100%;min-height:232px;max-height:62svh;resize:vertical;border:2px solid var(--edge);border-radius:14px;background:var(--bg);padding:12px 14px;font-size:16px;line-height:1.5}
+.tabs{position:fixed;z-index:3;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:6px 8px calc(6px + var(--low));display:grid;grid-template-columns:1fr 1fr 1fr}
+.tabs button{display:grid;justify-items:center;gap:3px;min-height:58px;align-content:center;border:0;background:none;font-size:14px;font-weight:600;color:var(--mute);border-radius:14px}.tabs button[aria-current=page]{color:var(--num)}
+.ic{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+#say{position:fixed;z-index:30;left:50%;translate:-50%;bottom:calc(88px + var(--low));background:var(--ink);color:var(--bg);border-radius:14px;padding:11px 18px;font-weight:600;max-width:calc(100% - 32px);width:max-content}
+dialog{border:0;border-radius:24px;background:var(--card);color:var(--ink);padding:20px;width:min(420px,calc(100% - 32px))}dialog::backdrop{background:#0a162999}dialog h2{margin:0 0 6px;font-size:20px}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}.two .btn:not(.go){background:var(--bg)}
+@media (min-width:700px){.tabs{left:50%;right:auto;translate:-50%;bottom:16px;width:420px;border:1px solid var(--line);border-radius:22px}}
+</style>
+</head>
+<body>
+<main class="wrap" id="door" hidden>
+<div class="head"><h1>數藥仔管理</h1></div>
+<form class="box pad" id="fIn" hidden><input type="text" name="username" value="owner" autocomplete="username" hidden>
+<label for="pw" style="margin-top:0">密碼</label><input class="field" id="pw" type="password" autocomplete="current-password" required>
+<p class="oops" id="eIn" role="alert" hidden></p><button class="btn go" style="width:100%;margin-top:14px">登入</button></form>
+<form class="box pad" id="fNew" hidden><input type="text" name="username" value="owner" autocomplete="username" hidden>
+<h2 style="margin-top:0">第一次使用，請設定密碼</h2><p class="mute">只有你知道這個密碼，至少 8 個字。這個設定連結用過一次就失效。</p>
+<label for="p1">密碼</label><input class="field" id="p1" type="password" autocomplete="new-password" minlength="8" required>
+<label for="p2">再輸入一次</label><input class="field" id="p2" type="password" autocomplete="new-password" required>
+<p class="oops" id="eNew" role="alert" hidden></p><button class="btn go" style="width:100%;margin-top:14px">設定完成</button></form>
+</main>
+
+<main class="wrap" id="vList" hidden>
+<div class="head"><h1>數藥盤買家</h1><button class="text" id="bye" type="button">登出</button></div>
+<section class="box pad" id="scan" aria-label="掃蝦皮訂單"><p id="sTop">讀取中…</p><p class="mute" id="sSub"></p><p class="oops" id="sOops" role="status" hidden></p>
+<ol class="steps" id="sSteps" hidden><li><a href="helper.zip" download>下載外掛</a>，解壓縮到一個不會刪掉的資料夾。</li><li>Chrome 網址列輸入 <b>chrome://extensions</b>，打開右上角「開發人員模式」。</li><li>按「載入未封裝項目」，選剛剛解壓縮的 <b>helper</b> 資料夾。</li><li>這一頁會自己再打開，按「接上這台電腦」。</li></ol>
+<button class="btn go" id="sGo" type="button" hidden></button><button class="text" id="sHere" type="button" hidden>改用這台電腦掃</button></section>
+<div class="bar"><h2>名單</h2><button class="text" id="plus" type="button">手動加人</button></div>
+<div class="find"><input class="field" id="q" type="search" placeholder="找帳號、訂單編號或備註" aria-label="找帳號、訂單編號或備註" autocapitalize="none" autocomplete="off" enterkeyhint="search"></div>
+<div class="pick" id="pick" role="group" aria-label="篩選"></div>
+<ul class="rows" id="rows"></ul><p class="none" id="none" hidden></p>
+<button class="btn" id="more" type="button" style="width:100%;margin-top:12px" hidden>看更多</button>
+</main>
+
+<main class="wrap" id="vLog" hidden>
+<div class="head"><h1>紀錄</h1></div>
+<ul class="rows" id="log"></ul><p class="none" id="logNone" hidden>還沒有紀錄。新買家、登入和換裝置，都會記在這裡。</p>
+<button class="btn" id="logMore" type="button" style="width:100%;margin-top:12px" hidden>看更多</button>
+</main>
+
+<main class="wrap" id="vMsg" hidden>
+<div class="head"><h1>給客人的訊息</h1></div>
+<p class="mute" style="margin-bottom:12px">每個客人都一樣，可以存成聊聊的快捷回覆。</p>
+<div class="pick" id="sKind" role="group" aria-label="訊息種類"><button type="button" data-k="link">有網址</button><button type="button" data-k="bare">沒網址</button></div>
+<textarea id="msg" aria-label="訊息內容"></textarea><p class="mute" id="sWarn" style="margin-top:8px"></p>
+<button class="btn go" id="sCopy" type="button" style="width:100%;margin-top:14px">複製訊息</button>
+</main>
+
+<nav class="tabs" id="tabs" hidden>
+<button type="button" data-v="vList"><svg class="ic" width="24" height="24" viewBox="0 0 22 22" aria-hidden="true"><circle cx="8.500" cy="7.500" r="3.500"/><path d="M2.500 18.500c0-3.300 2.700-5.500 6-5.500s6 2.200 6 5.500M14.500 4.300a3.500 3.500 0 0 1 0 6.400M16.500 13.400c1.900.8 3 2.600 3 5.100"/></svg>名單</button>
+<button type="button" data-v="vMsg"><svg class="ic" width="24" height="24" viewBox="0 0 22 22" aria-hidden="true"><path d="M3 4.500h16v11h-8l-4.500 3.500v-3.500H3zM7 8.500h8M7 11.500h5"/></svg>訊息</button>
+<button type="button" data-v="vLog"><svg class="ic" width="24" height="24" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M11 6.500V11l3 2"/></svg>紀錄</button>
+</nav>
+
+<section class="over" id="one" aria-label="一位買家" hidden><div class="wrap" style="padding-bottom:calc(32px + var(--low))">
+<div class="head"><button class="text back" id="oBack" type="button"><svg class="ic" width="20" height="20" viewBox="0 0 22 22" aria-hidden="true"><path d="m13.500 4.500-7 6.500 7 6.500"/></svg>返回</button><span class="is" id="oIs"></span></div>
+<h1 id="oName"></h1><p class="mute" id="oSeats"></p>
+<h2 style="margin-top:0">裝置</h2><div class="box pad" id="oDev"></div><div class="do" id="oDo"></div>
+<h2>數藥盤訂單</h2><ul class="list" id="oOrd"></ul>
+<h2>備註</h2><form class="box pad" id="fOne"><input class="field" id="note" aria-label="備註" maxlength="200" autocomplete="off">
+<label for="extra">另外多給幾台</label><input class="field" id="extra" type="number" inputmode="numeric" min="0" max="50"><button class="btn go" id="oSave" style="width:100%;margin-top:14px">儲存</button></form>
+<h2>紀錄</h2><ul class="list" id="oLog"></ul>
+</div></section>
+
+<dialog id="add"><form id="fAdd"><h2>手動加人</h2><label for="aName">蝦皮帳號</label><input class="field" id="aName" maxlength="61" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+<label for="aN">可以用幾台</label><input class="field" id="aN" type="number" inputmode="numeric" min="1" max="50" value="1" required><label for="aNote">備註</label><input class="field" id="aNote" maxlength="200" autocomplete="off">
+<div class="two"><button class="btn" type="button" id="aNo">取消</button><button class="btn go">加進名單</button></div></form></dialog>
+<dialog id="sure"><form method="dialog"><h2></h2><p class="mute"></p><div class="two"><button class="btn" value="no">取消</button><button class="btn go" value="yes"></button></div></form></dialog>
+<p id="say" role="status" hidden></p>
+
+<script>
+{
+const API = 'https://nbfnyyweudfxgmewjilc.supabase.co/rest/v1/rpc/', KEY = 'sb_publishable_EwR3mcH6kX0_9gR5UZmbiw_0J_RWBlQ', PAGE = 'https://whatheham-pixel.github.io/pill-counter/', HELPER = 'fmkgmckmcbckngkjkpadojamcmneadee';
+const $ = id => document.getElementById(id), make = (tag, o = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(o)) k in e ? e[k] = v : e.setAttribute(k, v); e.append(...kids.filter(k => k != null)); return e };
+let token = ''; try { token = localStorage.getItem('pa.token') || '' } catch { }
+const hold = t => { token = t; try { t ? localStorage.setItem('pa.token', t) : localStorage.removeItem('pa.token') } catch { } };
+const when = t => new Date(t).toLocaleString('zh-TW', { ...(new Date(t).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }), month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+const ago = t => { const m = (Date.now() - new Date(t)) / 6e4; return m < 1 ? '剛剛' : m < 60 ? Math.floor(m) + ' 分鐘前' : m < 1440 ? Math.floor(m / 60) + ' 小時前' : m < 43200 ? Math.floor(m / 1440) + ' 天前' : when(t) };
+let sayT; const say = s => { clearTimeout(sayT); $('say').textContent = s; $('say').hidden = false; sayT = setTimeout(() => $('say').hidden = true, 2600) };
+const post = async (fn, o) => { let r; try { r = await fetch(API + fn, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(o), signal: AbortSignal.timeout?.(15000) }) } catch { throw new Error('連不上網路，請再試一次。') } const j = await r.text().then(t => t ? JSON.parse(t) : null).catch(() => null); if (!r.ok) throw new Error(j?.message || '伺服器沒有回應，請再試一次。'); return j };
+const api = async (fn, o = {}) => { try { return await post('admin_' + fn, { p_token: token, ...o }) } catch (e) { if (e.message === 'login') { hold(''); door('登入過期了，請再登入一次。') } else say(e.message); throw e } };
+const busy = async (b, f) => { b.disabled = true; try { return await f() } catch { } finally { b.disabled = false } };
+const sure = (head, text, go, red) => new Promise(ok => { const d = $('sure'); d.querySelector('h2').textContent = head; d.querySelector('p').textContent = text; const b = d.querySelector('.go'); b.textContent = go; b.style.background = red ? '#b3182f' : ''; d.returnValue = 'no'; d.onclose = () => ok(d.returnValue === 'yes'); d.showModal() });
+const copy = async (s, what) => { try { await navigator.clipboard.writeText(s); say(what + '已複製') } catch { say('這個瀏覽器不讓我複製') } };
+const KIND = { used: '使用中', free: '還沒登入', off: '已刪除', gone: '訂單取消' };
+const EVENT = { order: i => '下單：' + i, void: i => '訂單取消：' + i, hand: () => '你手動加的', login: i => '登入：' + i, switch: i => '換裝置：' + i, cool: () => '你解除了等待', out: i => '你登出了 ' + (i || '全部裝置'), off: () => '你刪除了', on: () => '你加回來了' };
+
+// ---------- the door ----------
+const setup = /^#setup=([0-9a-f]{20,})$/.exec(location.hash)?.[1];
+function door(note) {
+  for (const v of ['vList', 'vMsg', 'vLog', 'tabs', 'one']) $(v).hidden = true; $('door').hidden = false; $('fIn').hidden = !!setup && !note; $('fNew').hidden = !(setup && !note); $('eIn').hidden = !note; $('eIn').textContent = note || '';
+}
+$('fIn').onsubmit = e => { e.preventDefault(); busy(e.submitter, async () => {
+  const oops = s => { $('eIn').hidden = false; $('eIn').textContent = s }; let r; try { r = await post('admin_login', { p_pass: $('pw').value }) } catch (x) { return oops(x.message) }
+  if (r.state === 'ok') { hold(r.token); $('pw').value = ''; enter() } else oops(r.state === 'wait' ? `錯太多次，${when(r.until)} 之後再試。` : r.state === 'new' ? '還沒設定密碼，請先打開設定連結。' : r.left ? `密碼不對，還能試 ${r.left} 次。` : '密碼不對，請等 15 分鐘再試。') }) };
+$('fNew').onsubmit = e => { e.preventDefault(); busy(e.submitter, async () => {
+  const oops = s => { $('eNew').hidden = false; $('eNew').textContent = s }; if ($('p1').value !== $('p2').value) return oops('兩次輸入的不一樣。'); let r; try { r = await post('admin_setup', { p_key: setup, p_pass: $('p1').value }) } catch (x) { return oops(x.message) }
+  if (r.state === 'ok') { hold(r.token); history.replaceState(null, '', location.pathname); $('p1').value = $('p2').value = ''; enter() } else oops(r.state === 'short' ? '密碼至少要 8 個字。' : '這個設定連結已經用過或過期了。已經設定過的話，請把網址後面的 # 那一段刪掉再登入。') }) };
+$('bye').onclick = async () => { if (!await sure('要登出嗎？', '下次打開要再輸入密碼。', '登出')) return; post('admin_logout', { p_token: token }).catch(() => { }); hold(''); door() };
+function enter() { $('door').hidden = true; $('tabs').hidden = false; tab('vList') }
+function tab(v) { for (const b of $('tabs').children) { const on = b.dataset.v === v; $(b.dataset.v).hidden = !on; on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current') } scrollTo(0, 0); ({ vList: () => (scan(), list()), vMsg: async () => write(), vLog: () => logs() })[v]().catch(() => { }) }
+$('tabs').onclick = e => { const b = e.target.closest('button'); if (b) tab(b.dataset.v) };
+
+// ---------- the last look through Shopee ----------
+const phone = matchMedia('(pointer:coarse)').matches && !matchMedia('(pointer:fine)').matches, tell = o => new Promise(ok => { try { chrome.runtime.sendMessage(HELPER, o, r => { void chrome.runtime.lastError; ok(r || null) }) } catch { ok(null) } });
+const WHY = { login: '蝦皮登出了。請在電腦登入賣家中心，再按「現在掃」。', check: '「我的銷售」沒打開。請在電腦自己開一次，看看蝦皮是不是要你確認什麼。', changed: '蝦皮的訂單頁改版了，外掛要更新才能再掃。', closed: '掃到一半，分頁被關掉了。' };
+let scanT, seen;
+async function scan(want) {
+  clearTimeout(scanT); let s, x; try { [s, x] = await Promise.all([api('scan', want ? { p_want: true } : {}), tell({ do: want ? 'now' : 'hello' })]) } catch { return } if (want) x = await tell({ do: 'hello' });
+  const now = new Date(s.now), alive = x?.paired || s.alive && now - new Date(s.alive) < 15e4, fail = s.fail && !s.want && WHY[s.state] && (!s.last || s.fail > s.last), b = $('sGo'), set = (top, sub) => { $('sTop').textContent = top; $('sSub').textContent = sub; $('sSub').hidden = !sub };
+  $('sOops').hidden = !fail; $('sOops').textContent = fail ? `${ago(s.fail)}沒掃成。${WHY[s.state]}` : ''; $('sSteps').hidden = true; $('sHere').hidden = !(s.paired && x && !x.paired); b.hidden = false; b.disabled = false; b.textContent = '現在掃'; b.onclick = () => busy(b, () => scan(true));
+  if (!s.paired) {
+    b.hidden = !x; b.textContent = '接上這台電腦'; b.onclick = () => busy(b, pair);
+    x ? set('外掛裝好了', '接上之後會馬上掃一次，以後每天自動掃。') : phone ? set('還沒接上電腦', '請在平常開蝦皮賣家中心的電腦打開這一頁，照步驟裝外掛。') : (set('先裝掃訂單的外掛', '裝在平常開蝦皮賣家中心的 Chrome。'), $('sSteps').hidden = false);
+  } else if (s.want) { b.disabled = alive; b.textContent = alive ? '掃描中…' : '再試一次'; alive ? set('掃描中…', '電腦會開一個分頁，掃完自己關掉。') : set('等電腦連上', '電腦開機、打開 Chrome 之後就會掃。') }
+  else set(s.last ? ago(s.last) + '掃過' : '還沒掃過', (s.last ? (s.new ? `新增 ${s.new} 人` : '沒有新買家') + (s.gone ? `，取消 ${s.gone} 筆` : '') + '。' : '') + (alive ? '電腦連線中。' : '電腦現在沒連上，打開 Chrome 就會自己接著掃。'));
+  if (seen !== undefined && seen !== s.last) { show === 'in' && !$('q').value && $('one').hidden && list().catch(() => { }) } seen = s.last;
+  scanT = setTimeout(() => !$('vList').hidden && !document.hidden && token && scan(), s.want ? 3000 : 45e3);
+}
+const pair = async () => { const { key } = await api('pair'); await api('scan', { p_want: true }); const r = await tell({ do: 'pair', key }); say(r?.ok ? '接上了，開始掃' : '沒接上，請重新整理再試一次'); await scan() };
+$('sHere').onclick = e => busy(e.target, async () => { if (await sure('改用這台電腦掃？', '原本那台會停止掃描。', '改用這台')) await pair() });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && token && !$('vList').hidden) scan() });
+
+// ---------- everybody ----------
+let show = 'in', from = 0, turn = 0;
+const date = d => { const [y, m, n] = d.split('-').map(Number); return (y === new Date().getFullYear() ? '' : y + '/') + m + '/' + n }, got = p => [p.seats - p.extra > 0 && `買 ${p.seats - p.extra} 個`, p.extra && (p.hand && p.seats === p.extra ? `手動加 ${p.extra} 台` : `多給 ${p.extra} 台`)].filter(Boolean).join('，');
+const row = p => make('li', {}, make('button', { className: 'row', type: 'button', onclick: () => one(p.id) },
+  make('span', { className: 'code', textContent: p.account }), make('span', { className: 'is', 'data-k': p.kind, textContent: p.cool ? '等待中' : p.devices > 1 ? `${p.devices} 台使用中` : KIND[p.kind] }),
+  make('small', { textContent: [got(p), p.note].filter(Boolean).join('，') || KIND[p.kind] }), make('time', { textContent: p.devices ? ago(p.seen) + '用過' : p.day ? date(p.day) + ' 下單' : when(p.made) })));
+async function list(more) {
+  const me = ++turn, q = $('q').value.trim(); from = more ? from + 40 : 0; const r = await api('list', { p_q: q, p_show: q ? 'all' : show, p_from: from }); if (me !== turn) return;
+  const n = k => r.counts[k] || 0, all = Object.values(r.counts).reduce((a, b) => a + b, 0); $('pick').hidden = !!q || !all; $('pick').replaceChildren(...[['in', '可以用', n('free') + n('used')], ['used', KIND.used, n('used')], ['free', KIND.free, n('free')], ['off', KIND.off, n('off')], ['gone', KIND.gone, n('gone')]].filter(x => x[2] || x[0] === 'in' || x[0] === show).map(([k, t, c]) => make('button', { type: 'button', 'aria-pressed': show === k, onclick: () => { show = k; list().catch(() => { }) } }, t, make('b', { textContent: c }))));
+  const rows = r.rows.map(row); more ? $('rows').append(...rows) : $('rows').replaceChildren(...rows); $('more').hidden = from + 40 >= r.total;
+  $('none').hidden = r.total > 0; $('none').textContent = q ? '找不到這個人。' : all ? '這裡沒有人。' : '還沒有人。掃過一次蝦皮訂單，買家就會出現。';
+}
+let wait; $('q').oninput = () => { clearTimeout(wait); wait = setTimeout(() => list().catch(() => { }), 250) }; $('more').onclick = e => busy(e.target, () => list(true));
+$('plus').onclick = () => { $('fAdd').reset(); $('add').showModal() }; $('aNo').onclick = () => $('add').close();
+$('fAdd').onsubmit = e => { e.preventDefault(); busy(e.submitter, async () => { const r = await api('add', { p_account: $('aName').value, p_extra: +$('aN').value, p_note: $('aNote').value }); $('add').close(); say(r.state === 'have' ? '這個人已經在名單裡' : '已加進名單'); await list(); await one(r.id) }) };
+
+// ---------- one person ----------
+let cur = null, home = 0;
+function fill(p) {
+  cur = p; $('oName').textContent = p.account; $('oIs').dataset.k = p.kind; $('oIs').textContent = KIND[p.kind]; $('note').value = p.note; $('extra').value = p.extra; $('oSeats').textContent = p.kind === 'off' ? '已刪除，不能登入。再掃到他的訂單也不會加回來。' : p.seats ? `最多同時用 ${p.seats} 台（${got(p)}）` : '訂單都取消了，不能登入。';
+  $('oDev').replaceChildren(...p.on.length ? p.on.map(d => make('div', { className: 'dev' }, make('p', { style: 'font-weight:700', textContent: d.name || '不知道的裝置' }), make('p', { className: 'mute', textContent: `${when(d.at)} 登入，${ago(d.seen)}用過` }))) : [make('p', { className: 'mute', textContent: p.seen ? '目前沒有裝置登入。' : '還沒登入過。' })], ...p.cool ? [make('p', { className: 'oops', textContent: `換過 ${p.switches} 次裝置，${when(p.cool)} 之後才能再換。` })] : []);
+  const act = (head, text, go, red) => make('button', { type: 'button', className: 'btn', onclick: e => busy(e.currentTarget, go) }, make('span', { className: red ? 'red' : '', textContent: head }), make('small', { textContent: text }));
+  const run = (a, done) => async () => { const r = await api('do', { p_id: p.id, p_act: a }); fill(r); say(done); $('one').scrollTo(0, 0) }, asked = (q, f) => async () => { if (await sure(...q)) await f() };
+  $('oDo').replaceChildren(...[
+    p.cool && act('解除等待', '客人現在就能換到新裝置', run('cool', '可以換裝置了')),
+    p.on.length && act('登出全部裝置', '下一台登入的直接能用，不算換裝置', asked(['要登出全部裝置嗎？', '下次打開就要重新登入。', '登出'], run('out', '已登出'))),
+    p.kind === 'off' ? act('加回來', '讓這個帳號可以再登入', run('on', '加回來了')) : act('刪除這個人', '馬上不能登入，之後掃到也不會加回來', asked(['要刪除嗎？', `「${p.account}」下次打開就不能用。之後可以加回來。`, '刪除', true], run('off', '已刪除')), true),
+  ].filter(Boolean));
+  $('oOrd').replaceChildren(...p.orders.length ? p.orders.map(o => make('li', {}, make('span', { textContent: o.sn }), make('span', { textContent: o.qty + ' 個' }), make('small', { className: 'mute' + (o.good ? '' : ' red'), textContent: o.status }), make('time', { textContent: o.day ? date(o.day) : '' }))) : [make('li', { className: 'mute', textContent: '沒有訂單，是手動加的。' })]);
+  $('oLog').replaceChildren(...p.log.map(l => make('li', {}, make('span', { textContent: (EVENT[l.kind] || String)(l.info) }), make('time', { textContent: when(l.at) }))));
+}
+async function one(id) { let p; try { p = await api('one', { p_id: id }) } catch { return } if (!p) return say('找不到這個人'); fill(p); if ($('one').hidden) { home = scrollY; $('one').hidden = false; document.body.style.overflow = 'hidden'; history.pushState('one', '') } $('one').scrollTo(0, 0); }
+const shut = () => { $('one').hidden = true; document.body.style.overflow = ''; scrollTo(0, home); const v = [...$('tabs').children].find(b => b.hasAttribute('aria-current'))?.dataset.v; if (v === 'vList') { const keepFrom = from; list().then(async () => { while (from < keepFrom) await list(true); scrollTo(0, home) }).catch(() => { }) } else if (v === 'vLog') logs().catch(() => { }) };
+addEventListener('popstate', () => { if (!$('one').hidden) shut() });
+$('oBack').onclick = () => history.back();
+$('fOne').onsubmit = e => { e.preventDefault(); busy($('oSave'), async () => { fill(await api('save', { p_id: cur.id, p_note: $('note').value, p_extra: +$('extra').value })); document.activeElement?.blur(); say('已儲存') }) };
+
+// ---------- what happened ----------
+let logFrom = 0;
+async function logs(more) { logFrom = more ? logFrom + 60 : 0; const r = await api('log', { p_from: logFrom }); const li = r.map(l => make('li', {}, make('button', { className: 'row', type: 'button', onclick: () => one(l.id) }, make('span', { style: 'font-weight:600;overflow-wrap:anywhere', textContent: (EVENT[l.kind] || String)(l.info) }), make('time', { textContent: when(l.at) }), make('small', { style: 'grid-column:1/-1', textContent: l.account })))); more ? $('log').append(...li) : $('log').replaceChildren(...li); $('logMore').hidden = r.length < 60; $('logNone').hidden = !!$('log').children.length }
+$('logMore').onclick = e => busy(e.target, () => logs(true));
+
+// ---------- what every customer gets ----------
+let kind = 'link'; try { kind = localStorage.getItem('pa.kind') === 'bare' ? 'bare' : 'link' } catch { }
+const words = link => ['謝謝購買數藥盤！附贈手機數藥工具，打開相機就會數。', '', ...link ? ['用手機打開：', PAGE, ''] : ['用手機打開數藥仔的網頁，', ''], '輸入你的蝦皮帳號就能用，不用密碼。', '今天才下單的話，明天再登入。', '買幾個盤，就能同時用幾台裝置。', '', 'iPhone 也可以到 App Store 免費下載「數藥仔」，不用登入。'].join('\n').replace('網頁，\n\n', '網頁，');
+function write() { const m = $('msg'); m.value = words(kind === 'link'); for (const b of $('sKind').children) b.setAttribute('aria-pressed', b.dataset.k === kind); $('sWarn').textContent = kind === 'link' ? '蝦皮聊聊可能會把外部網址藏起來，也可能當成導外。先傳給朋友的帳號試試看。' : '客人要另外知道網址。'; m.style.height = 'auto'; m.style.height = m.scrollHeight + 4 + 'px' }
+$('sKind').onclick = e => { const b = e.target.closest('button'); if (!b) return; kind = b.dataset.k; try { localStorage.setItem('pa.kind', kind) } catch { } write() };
+$('sCopy').onclick = () => copy($('msg').value, '訊息');
+token && !setup ? enter() : door();
+}
+</script>
+</body>
+</html>
