@@ -114,10 +114,29 @@ Good to know:
 
 **這版更新了什麼**
 
-- 中文：新增英文、日文、韓文介面，會照手機語言自動切換。
-- 英文：Now in English, Japanese and Korean. The app follows your phone’s language.
-- 日文：日本語・英語・韓国語に対応しました。端末の言語に合わせて切り替わります。
-- 韓文：한국어, 영어, 일본어를 지원합니다. 휴대폰 언어에 맞춰 바뀝니다.
+中文：
+
+・新增英文、日文、韓文介面，會照手機語言自動切換
+・第一次使用時會提醒不要放在鐵盤上數，倒影會被算進去
+・邊角的藥、側著站的厚錠、緊貼排列的藥都數得更準
+
+英文：
+
+• Now in English, Japanese and Korean. The app follows your phone’s language
+• A reminder not to count on a steel tray, where reflections get counted too
+• More accurate with pills near the edges, thick tablets standing on their side, and pills packed side by side
+
+日文：
+
+・日本語・英語・韓国語に対応しました。端末の言語に合わせて切り替わります
+・金属トレイでは映り込みまで数えてしまうことを、初回にお知らせします
+・端にある薬、横向きに立った厚い錠剤、すき間なく並んだ薬をより正確に数えます
+
+韓文：
+
+・한국어, 영어, 일본어를 지원합니다. 휴대폰 언어에 맞춰 바뀝니다
+・금속 트레이에서는 비친 알약까지 셀 수 있다는 점을 처음 사용할 때 알려 드려요
+・가장자리의 알약, 옆으로 선 두꺼운 정제, 나란히 붙은 알약을 더 정확하게 세요
 
 ## 網址
 
@@ -146,6 +165,7 @@ The app only counts objects. It does not identify medicines, give dosage advice,
 - [x] 1.0（建置版本 4）12/29 19:56 送審。免費，147 個國家地區（先不含中國大陸和歐盟），4+，審過自動上架
 - [x] 1.1（建置版本 6）12/30 09:31 到 TestFlight：英、日、韓文、鐵盤提醒、角落和壓在數字上的藥數得更準
 - [x] 1.1（建置版本 8）12/31 05:35 到 TestFlight：側著站的厚錠；送審用這一版（7 沒有傳成功）。2027 年 4 月起要改用 Xcode 27 包
-- [ ] 1.1 送審：1.0 審過後，填三種語言的商店文字和截圖再送
+- [x] 1.0 審過：2027/1/1 02:46，已上架 https://apps.apple.com/tw/app/id6853514652
+- [x] 1.1.0（建置版本 8）2027/1/1 08:10 送審：加英、日、韓文的名稱、介紹、截圖和隱私權網址，審過自動上架
 - [ ] 換一把新的 API 金鑰（現在這把曾貼在對話裡）
 - [ ] 歐盟：先申報是不是商家，才能上架
