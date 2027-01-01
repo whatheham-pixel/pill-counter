@@ -1,6 +1,6 @@
 // The door of the web page: the Shopee account that bought a counting tray opens it, on as many devices as trays. The phone app is packed without this file.
 if (!globalThis.ReactNativeWebView) {
-const LOCK = false; // true: everybody has to sign in. Until then only ?lock shows the door
+const LOCK = true; // true: everybody has to sign in. false: only ?lock shows the door
 const BUY = '';     // where the tray is sold
 const API = 'https://nbfnyyweudfxgmewjilc.supabase.co/rest/v1/rpc/', KEY = 'sb_publishable_EwR3mcH6kX0_9gR5UZmbiw_0J_RWBlQ', STORE = 'https://apps.apple.com/app/id6853514652';
 const GAP = /zh|ja/.test(LANG) ? '' : ' ', DAY = 864e5, $ = id => document.getElementById(id), app = $('app'), UA = navigator.userAgent, IOS = /iPhone|iPod/.test(UA);
