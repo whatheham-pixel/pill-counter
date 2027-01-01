@@ -16,6 +16,7 @@ const LANGS = ['en', 'ja', 'ko'], WORDS = {
   // notices on the picture
   '有藥丸太靠近邊緣，請讓全部都在畫面裡': ['Pills are at the edge. Fit them all in view.', '端に近い薬があります。全部を画面に入れてください', '가장자리에 있는 알약이 있어요. 모두 화면에 넣어 주세요'],
   '靠邊的藥丸可能沒拍完整，建議重拍': ['Pills at the edge may be cut off. Better retake.', '端の薬が切れているかもしれません。撮り直しをおすすめします', '가장자리 알약이 잘렸을 수 있어요. 다시 찍어 주세요'],
+  '數錯的話，麻煩按「數錯了」，能幫我們改進': ['Wrong number? Please tap “Miscount” – it helps us improve', '数が違うときは「数え間違い」を押してください。改善に役立ちます', '개수가 틀리면 “잘못 셌어요”를 눌러 주세요. 개선에 도움이 됩니다'],
   '有 {0} 個沒算進去（虛線：大小、顏色不同或疑似重疊），實際有的話請按「數錯了」': ['{0} not counted (dashed: other size or color, or overlapping). If it should count, tap Miscount.', '{0}個は数えていません（点線：大きさや色が違う、または重なり）。薬なら「数え間違い」を押してください', '{0}개는 세지 않았어요(점선: 크기·색이 다르거나 겹침). 알약이 맞다면 ‘잘못 셌어요’를 누르세요'],
   '即時看到 {0} 顆，定格算出 {1} 顆，請仔細核對': ['Live showed {0}, this count says {1}. Please check.', 'ライブでは{0}個、停止後は{1}個でした。よく確認してください', '실시간은 {0}알, 정지 후에는 {1}알이에요. 잘 확인하세요'],
   '辨識中斷了：{0}': ['Counting stopped: {0}', '認識が止まりました：{0}', '인식이 중단됐어요: {0}'],

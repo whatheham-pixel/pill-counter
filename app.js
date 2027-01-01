@@ -312,7 +312,7 @@ function merge(L) { // the same pill in several looks: scores average, a look th
 }
 const total = () => held.right ?? held.dets.length;
 async function hold(img) {
-  if (!engine) return; const from = mode; held = { img, dets: [], odd: [], live: from === 'hold' || !hist.length ? null : median(hist.slice(-9)), right: null, auto: null, how: way === 'photo' ? 'photo' : from }; for (const b of ['fix', 'addb', 'save']) $(b).disabled = true;
+  if (!engine) return; const from = mode; held = { img, dets: [], odd: [], live: from === 'hold' || !hist.length ? null : median(hist.slice(-9)), right: null, auto: null, how: way === 'photo' ? 'photo' : from }; for (const b of ['fix', 'addb', 'save']) $(b).disabled = true; $('help').hidden = true;
   mode = 'hold'; loopId++; era++; vid.pause();
   pic.width = img.width; pic.height = img.height; pc.drawImage(img, 0, 0); vid.hidden = true; lay(); oc.clearRect(0, 0, over.width, over.height); $('num').dataset.s = 'wait'; $('st').textContent = way === 'photo' ? '' : tr('再仔細數一次…');
   tools(); warn(''); say(''); panel(); if (way === 'photo') { lead(tr('正在數…')); $('goalb').hidden = true } else if (!held.live) $('num').textContent = '0'; if (from !== 'hold') setZoom(1, 0, 0);
@@ -322,7 +322,7 @@ async function hold(img) {
   else if (way === 'photo' && held.dets.some(p => Math.min(p[0], p[1], 1 - p[0], img.height / img.width - p[1]) < p[3] * 1.1)) warn(tr('靠邊的藥丸可能沒拍完整，建議重拍'));
   stage.dataset.state = 'held'; drawHold();
 }
-function drawHold() { if (stage.dataset.state !== 'held') return; paint(held.dets, true, held.odd); count(total(), 'hold'); sums() }
+function drawHold() { if (stage.dataset.state !== 'held') return; paint(held.dets, true, held.odd); count(total(), 'hold'); sums(); $('help').hidden = held.right != null || !!held.odd.length } // the yellow note says the same about what was left out
 function snap() { // copy what the stage shows now
   const [w, h] = box(), c = document.createElement('canvas'); let k;
   if (mode === 'demo') { k = Math.min(1, 1280 / Math.max(pic.width, pic.height)); c.width = pic.width * k; c.height = pic.height * k; c.getContext('2d').drawImage(pic, 0, 0, c.width, c.height); return c }

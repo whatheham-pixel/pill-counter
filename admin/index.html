@@ -217,7 +217,7 @@ $('logMore').onclick = e => busy(e.target, () => logs(true));
 
 // ---------- what every customer gets ----------
 let kind = 'link'; try { kind = localStorage.getItem('pa.kind') === 'bare' ? 'bare' : 'link' } catch { }
-const words = link => ['謝謝您購買數藥盤！', '您可以使用買家專屬的「數藥仔」網頁版，手機鏡頭對著藥丸，顆數馬上出來。', '', ...link ? ['用手機打開：', PAGE, '登入密碼：您的蝦皮帳號'] : ['用手機打開數藥仔的網頁', '登入密碼：您的蝦皮帳號'], '', '您的專屬權益：', '・不限次數，沒有廣告', '・買幾個盤，就能同時用幾台裝置', '', '今天才下單的話，明天會為您開通。'].join('\n');
+const words = link => ['謝謝您購買數藥盤！', '您可以使用買家專屬的「數藥仔」網頁版，手機鏡頭對著藥丸，顆數馬上出來。', '', ...link ? ['用手機打開：', PAGE, '貴賓碼：您的蝦皮帳號'] : ['用手機打開數藥仔的網頁', '貴賓碼：您的蝦皮帳號'], '', '您的專屬權益：', '・不限次數，沒有廣告', '・買幾個盤，就能同時用幾台裝置', '', '今天才下單的話，明天會為您開通。'].join('\n');
 function write() { const m = $('msg'); m.value = words(kind === 'link'); for (const b of $('sKind').children) b.setAttribute('aria-pressed', b.dataset.k === kind); $('sWarn').textContent = kind === 'link' ? '蝦皮聊聊可能會把外部網址藏起來，也可能當成導外。先傳給朋友的帳號試試看。' : '客人要另外知道網址。'; m.style.height = 'auto'; m.style.height = m.scrollHeight + 4 + 'px' }
 $('sKind').onclick = e => { const b = e.target.closest('button'); if (!b) return; kind = b.dataset.k; try { localStorage.setItem('pa.kind', kind) } catch { } write() };
 $('sCopy').onclick = () => copy($('msg').value, '訊息');
